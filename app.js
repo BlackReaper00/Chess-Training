@@ -89,7 +89,7 @@ const PUZZLES = [
   }
 ];
 
-// --- BRUITAGES WEB AUDIO (sans fichiers externes) ---
+// --- BRUITAGES WEB AUDIO ---
 let soundEnabled = true;
 let audioCtx = null;
 
@@ -109,7 +109,6 @@ function playSound(type) {
   const now = ctx.currentTime;
 
   if (type === "move" || type === "capture") {
-    // Son boisé sec type Chess.com
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type === "capture" ? "triangle" : "sine";
@@ -122,7 +121,6 @@ function playSound(type) {
     osc.start(now);
     osc.stop(now + 0.1);
   } else if (type === "success") {
-    // Double note claire de réussite
     [523.25, 659.25].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -136,7 +134,6 @@ function playSound(type) {
       osc.stop(now + idx * 0.09 + 0.24);
     });
   } else if (type === "error") {
-    // Son grave d'erreur
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sawtooth";
@@ -149,7 +146,6 @@ function playSound(type) {
     osc.start(now);
     osc.stop(now + 0.21);
   } else if (type === "abandon") {
-    // Son descendant discret d'abandon
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "triangle";
@@ -164,7 +160,7 @@ function playSound(type) {
   }
 }
 
-// --- ÉTAT DE LA SESSION ---
+// --- ÉTAT DE LA SESSION & CHRONO MANUEL ---
 let game = null;
 let currentPuzzle = null;
 let selectedSq = null;
@@ -174,9 +170,14 @@ let solvedCurrent = false;
 let isAnimatingUndo = false;
 let currentFails = 0;
 let currentHintUsed = false;
-let startTime = Date.now();
-let timerInterval = null;
 let chartInstance = null;
+
+// Chrono contrôlé par le bouton Commencer / Pause / Continuer
+let hasStartedSession = false;
+let timerRunning = false;
+let puzzleElapsedMs = 0;
+let timerLastTick = null;
+let timerInterval = null;
 
 let sessionStats = {
   exosDone: 0,
@@ -190,6 +191,84 @@ let sessionStats = {
   erreurs: [],
   history: []
 };
+
+function getElapsedSec() {
+  const runningMs = timerRunning && timerLastTick ? Date.now() - timerLastTick : 0;
+  return Math.floor((puzzleElapsedMs + runningMs) / 1000);
+}
+
+function renderTimerDisplay() {
+  const sec = getElapsedSec();
+  const m = String(Math.floor(sec / 60)).padStart(2, "0");
+  const s = String(sec % 60).padStart(2, "0");
+  document.getElementById("timer").textContent = `${m}:${s}`;
+}
+
+function updateTimerButton() {
+  const btn = document.getElementById("btn-timer-toggle");
+  btn.classList.remove("running", "paused");
+
+  if (!hasStartedSession) {
+    btn.textContent = "▶️ Commencer";
+  } else if (timerRunning) {
+    btn.textContent = "⏸️ Pause";
+    btn.classList.add("running");
+  } else {
+    btn.textContent = "▶️ Continuer";
+    btn.classList.add("paused");
+  }
+}
+
+function startTimer() {
+  if (solvedCurrent) {
+    updateTimerButton();
+    return;
+  }
+  hasStartedSession = true;
+  if (!timerRunning) {
+    timerRunning = true;
+    timerLastTick = Date.now();
+    clearInterval(timerInterval);
+    timerInterval = setInterval(renderTimerDisplay, 250);
+  }
+  renderTimerDisplay();
+  updateTimerButton();
+}
+
+function pauseTimer() {
+  if (timerRunning && timerLastTick) {
+    puzzleElapsedMs += Date.now() - timerLastTick;
+  }
+  timerRunning = false;
+  timerLastTick = null;
+  clearInterval(timerInterval);
+  renderTimerDisplay();
+  updateTimerButton();
+}
+
+function toggleTimer() {
+  if (!hasStartedSession) {
+    startTimer();
+  } else if (timerRunning) {
+    pauseTimer();
+  } else {
+    startTimer();
+  }
+}
+
+function resetTimerForNewPuzzle() {
+  clearInterval(timerInterval);
+  puzzleElapsedMs = 0;
+  timerLastTick = null;
+  timerRunning = false;
+
+  if (hasStartedSession) {
+    startTimer();
+  } else {
+    renderTimerDisplay();
+    updateTimerButton();
+  }
+}
 
 // --- STOCKFISH ENGINE ---
 let stockfish = null;
@@ -268,6 +347,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("theme-select").addEventListener("change", () => loadRandomPuzzle(false));
+  document.getElementById("btn-timer-toggle").addEventListener("click", toggleTimer);
   document.getElementById("btn-next").addEventListener("click", () => loadRandomPuzzle(true));
   document.getElementById("btn-hint").addEventListener("click", showHint);
   document.getElementById("btn-save-session").addEventListener("click", saveSessionToSheet);
@@ -290,7 +370,8 @@ function setupTabs() {
 
 // --- GESTION DE L'ABANDON TOTAL ---
 function recordAbandon() {
-  const elapsed = Math.round((Date.now() - startTime) / 1000);
+  const elapsed = getElapsedSec();
+  pauseTimer();
   sessionStats.exosDone++;
   sessionStats.abandons++;
   sessionStats.streak = 0;
@@ -350,13 +431,13 @@ function loadRandomPuzzle(fromNextButton = false) {
   document.getElementById("sf-bestmove").textContent = "Analyse Stockfish...";
 
   const nextBtn = document.getElementById("btn-next");
-  nextBtn.textContent = "⏭️ Passer (Abandon)";
+  nextBtn.textContent = "⏭️ Abandon";
   nextBtn.className = "btn warn";
 
   updateCurrentAttemptsBadge();
   renderBoard();
   analyzePosition(game.fen());
-  startTimer();
+  resetTimerForNewPuzzle();
 }
 
 function updateCurrentAttemptsBadge() {
@@ -487,7 +568,7 @@ function executePlayerMove(fromSq, toSq) {
   legalMovesForSelected = [];
   lastMove = { from: fromSq, to: toSq };
 
-  const elapsed = Math.round((Date.now() - startTime) / 1000);
+  const elapsed = getElapsedSec();
   const isCorrect = (fromSq === currentPuzzle.from && toSq === currentPuzzle.to);
   const fb = document.getElementById("feedback");
 
@@ -496,6 +577,7 @@ function executePlayerMove(fromSq, toSq) {
 
   if (isCorrect) {
     solvedCurrent = true;
+    pauseTimer();
     sessionStats.exosDone++;
     sessionStats.exosSolved++;
     sessionStats.totalFailsBeforeSuccess += currentFails;
@@ -516,7 +598,6 @@ function executePlayerMove(fromSq, toSq) {
       temps_sec: elapsed
     });
 
-    clearInterval(timerInterval);
     setTimeout(() => playSound("success"), 110);
 
     const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
@@ -532,7 +613,7 @@ function executePlayerMove(fromSq, toSq) {
     document.getElementById("sf-bestmove").textContent = `Stockfish valide : ${move.san}`;
 
     const nextBtn = document.getElementById("btn-next");
-    nextBtn.textContent = "Exercice suivant ➔";
+    nextBtn.textContent = "Suivant ➔";
     nextBtn.className = "btn primary";
 
     const logDetails = `${fromSq}-${toSq} (${currentFails} échec${currentFails > 1 ? "s" : ""}${currentHintUsed ? ", Indice" : ""})`;
@@ -609,17 +690,6 @@ function updateScoreUI() {
   }
 }
 
-function startTimer() {
-  clearInterval(timerInterval);
-  startTime = Date.now();
-  timerInterval = setInterval(() => {
-    const sec = Math.floor((Date.now() - startTime) / 1000);
-    const m = String(Math.floor(sec / 60)).padStart(2, "0");
-    const s = String(sec % 60).padStart(2, "0");
-    document.getElementById("timer").textContent = `${m}:${s}`;
-  }, 1000);
-}
-
 // --- CONNEXION GOOGLE SHEETS & GEMINI ---
 async function fetchSheetData() {
   const pill = document.getElementById("api-status");
@@ -665,7 +735,6 @@ async function saveSessionToSheet() {
     ? Math.round(sessionStats.times.reduce((a, b) => a + b, 0) / sessionStats.times.length)
     : 0;
 
-  // Score pondéré qui pénalise les échecs avant réussite, les abandons et les indices
   const rawScore = Math.max(
     0,
     sessionStats.exosSolved - (sessionStats.totalFailsBeforeSuccess * 0.25) - (sessionStats.hintsUsed * 0.35)
