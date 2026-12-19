@@ -9,13 +9,16 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">♟️ Cockpit Échecs <span class="badge">V1</span></div>
+    <div class="brand">♟️ Cockpit Échecs <span class="badge">V2 Stockfish</span></div>
     <nav class="nav-tabs">
       <button class="tab-btn active" data-tab="train">Entraînement</button>
       <button class="tab-btn" data-tab="stats">Courbe & Stats</button>
       <button class="tab-btn" data-tab="coach">Coach Gemini</button>
     </nav>
-    <div id="api-status" class="status-pill">Connexion Sheet...</div>
+    <div class="status-group">
+      <div id="sf-status" class="status-pill">Stockfish...</div>
+      <div id="api-status" class="status-pill">Connexion Sheet...</div>
+    </div>
   </header>
 
   <main class="container">
@@ -23,9 +26,18 @@
     <section id="tab-train" class="tab-panel active">
       <div class="train-layout">
         <div class="board-card">
-          <div id="board" class="chessboard"></div>
+          <div class="board-wrapper">
+            <!-- Barre d'évaluation Stockfish -->
+            <div class="eval-bar-container" title="Évaluation Stockfish">
+              <div id="eval-fill" class="eval-fill" style="height: 50%;"></div>
+              <span id="eval-text" class="eval-text">0.0</span>
+            </div>
+            <div id="board" class="chessboard"></div>
+          </div>
+
           <div class="board-footer">
             <span id="turn-indicator">Trait aux Blancs</span>
+            <span id="sf-bestmove" class="sf-readout">Analyse Stockfish en attente...</span>
             <span id="timer">00:00</span>
           </div>
         </div>
@@ -74,12 +86,18 @@
         <div class="stat-card"><span>Précision moyenne</span><strong id="stat-precision">-</strong></div>
         <div class="stat-card"><span>Note moyenne</span><strong id="stat-note">-</strong></div>
       </div>
-      <div class="chart-card">
+
+      <div class="chart-card" style="margin-bottom: 20px;">
         <div class="chart-header">
           <h3>Courbe de progression (Précision %)</h3>
           <button id="btn-refresh-stats" class="btn secondary">🔄 Actualiser</button>
         </div>
-        <canvas id="progressChart" height="100"></canvas>
+        <canvas id="progressChart" height="90"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <h3 style="margin-bottom: 14px;">Précision par thème (50 derniers exos)</h3>
+        <div id="theme-breakdown" class="theme-breakdown">Aucune donnée pour le moment.</div>
       </div>
     </section>
 
