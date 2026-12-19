@@ -28,22 +28,40 @@ body { background: var(--bg); color: var(--text); min-height: 100vh; }
 }
 .tab-btn.active, .tab-btn:hover { background: var(--panel-light); color: var(--text); }
 
-.status-pill { font-size: 0.85rem; padding: 6px 12px; border-radius: 99px; background: #334155; color: var(--muted); }
+.status-group { display: flex; gap: 8px; }
+.status-pill { font-size: 0.82rem; padding: 6px 12px; border-radius: 99px; background: #334155; color: var(--muted); }
 .status-pill.ok { background: #064e3b; color: #6ee7b7; }
 .status-pill.err { background: #7f1d1d; color: #fca5a5; }
 
-.container { max-width: 1100px; margin: 28px auto; padding: 0 20px; }
+.container { max-width: 1140px; margin: 28px auto; padding: 0 20px; }
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 
-.train-layout { display: grid; grid-template-columns: 520px 1fr; gap: 28px; align-items: start; }
+.train-layout { display: grid; grid-template-columns: 560px 1fr; gap: 28px; align-items: start; }
 .board-card, .control-card, .chart-card, .coach-card, .stat-card {
   background: var(--panel); border-radius: 14px; padding: 20px; border: 1px solid #334155;
 }
 
+.board-wrapper { display: flex; gap: 12px; align-items: stretch; justify-content: center; }
+
+/* Barre d'évaluation Stockfish */
+.eval-bar-container {
+  width: 28px; height: 480px; background: #1e1e1e; border-radius: 6px;
+  overflow: hidden; position: relative; border: 1px solid #475569;
+  display: flex; flex-direction: column; justify-content: flex-end;
+}
+.eval-fill {
+  width: 100%; background: #f8fafc; transition: height 0.4s ease;
+}
+.eval-text {
+  position: absolute; bottom: 6px; left: 0; right: 0; text-align: center;
+  font-size: 0.65rem; font-weight: 800; color: #0f172a;
+  background: rgba(255, 255, 255, 0.75); padding: 2px 0;
+}
+
 .chessboard {
   display: grid; grid-template-columns: repeat(8, 1fr); width: 480px; height: 480px;
-  border-radius: 8px; overflow: hidden; user-select: none; margin: 0 auto;
+  border-radius: 8px; overflow: hidden; user-select: none;
 }
 .square {
   display: flex; align-items: center; justify-content: center; font-size: 2.6rem;
@@ -59,7 +77,8 @@ body { background: var(--bg); color: var(--text); min-height: 100vh; }
 .coord-file { position: absolute; bottom: 2px; right: 4px; font-size: 0.65rem; font-weight: 700; opacity: 0.7; }
 .coord-rank { position: absolute; top: 2px; left: 4px; font-size: 0.65rem; font-weight: 700; opacity: 0.7; }
 
-.board-footer { display: flex; justify-content: space-between; margin-top: 12px; color: var(--muted); font-weight: 600; }
+.board-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-weight: 600; font-size: 0.9rem; }
+.sf-readout { color: #38bdf8; font-size: 0.82rem; font-weight: 600; }
 
 .theme-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 select { background: var(--bg); color: var(--text); border: 1px solid #475569; padding: 8px 12px; border-radius: 8px; flex: 1; }
@@ -94,6 +113,12 @@ select { background: var(--bg); color: var(--text); border: 1px solid #475569; p
 .stat-card span { display: block; color: var(--muted); font-size: 0.85rem; margin-bottom: 6px; }
 .stat-card strong { font-size: 1.8rem; color: var(--accent); }
 .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+
+.theme-breakdown { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.theme-stat-row { background: var(--bg); padding: 12px 14px; border-radius: 10px; border: 1px solid #334155; }
+.theme-stat-top { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.9rem; font-weight: 600; }
+.progress-track { height: 8px; background: #334155; border-radius: 99px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: 99px; }
 
 .coach-card { margin-bottom: 20px; }
 .coach-card p { color: var(--muted); margin: 8px 0 16px; }
