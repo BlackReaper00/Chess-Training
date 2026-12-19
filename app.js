@@ -1,9 +1,7 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbxaWQAbh3UP-46CUjFeqa-9LkwShBx40kVvR7WL_S3Wt6ab62PSkB32ZBs_8rtLCOmG/exec";
 
-const PIECES = {
-  P: "♙", R: "♖", N: "♘", B: "♗", Q: "♕", K: "♔",
-  p: "♟", r: "♜", n: "♞", b: "♝", q: "♛", k: "♚"
-};
+// Glyphes pleins pour un contraste net (blancs et noirs stylés via CSS)
+const PIECE_GLYPHS = { p: "♟", r: "♜", n: "♞", b: "♝", q: "♛", k: "♚" };
 
 const PUZZLES = [
   {
@@ -92,9 +90,13 @@ const PUZZLES = [
   }
 ];
 
+let game = null;
 let currentPuzzle = null;
 let selectedSq = null;
+let legalMovesForSelected = [];
+let lastMove = null;
 let solvedCurrent = false;
+let isAnimatingUndo = false;
 let startTime = Date.now();
 let timerInterval = null;
 let sessionStats = { total: 0, correct: 0, streak: 0, times: [], erreurs: [] };
@@ -103,7 +105,6 @@ let chartInstance = null;
 // --- STOCKFISH ENGINE ---
 let stockfish = null;
 let sfReady = false;
-let lastBestMove = "";
 
 function initStockfish() {
   const sfPill = document.getElementById("sf-status");
@@ -127,43 +128,35 @@ function handleStockfishMessage(line) {
     sfReady = true;
     sfPill.textContent = "Stockfish prêt ✓";
     sfPill.className = "status-pill ok";
-    if (currentPuzzle) analyzePosition(currentPuzzle.fen);
+    if (game) analyzePosition(game.fen());
   }
 
-  // Lecture du score (cp = centipions, mate = mat en X)
   if (line.startsWith("info") && line.includes("score")) {
     const mateMatch = line.match(/score mate (-?\d+)/);
     const cpMatch = line.match(/score cp (-?\d+)/);
+    const turnMultiplier = game && game.turn() === "b" ? -1 : 1;
+
     if (mateMatch) {
-      const m = parseInt(mateMatch[1], 10);
-      updateEvalBar(m > 0 ? 95 : 5, m > 0 ? `M${m}` : `-M${Math.abs(m)}`);
+      const m = parseInt(mateMatch[1], 10) * turnMultiplier;
+      updateEvalBar(m > 0 ? 96 : 4, m > 0 ? `M${Math.abs(m)}` : `-M${Math.abs(m)}`);
     } else if (cpMatch) {
-      const cp = parseInt(cpMatch[1], 10) / 100;
+      const cp = (parseInt(cpMatch[1], 10) / 100) * turnMultiplier;
       const pct = Math.max(5, Math.min(95, 50 + cp * 6));
-      updateEvalBar(pct, (cp > 0 ? "+" : "") + cp.toFixed(1));
+      const label = Math.abs(cp) >= 10 ? (cp > 0 ? "+" : "") + Math.round(cp) : (cp > 0 ? "+" : "") + cp.toFixed(1);
+      updateEvalBar(pct, label);
     }
   }
 
   if (line.startsWith("bestmove")) {
-    const parts = line.split(" ");
-    lastBestMove = parts[1] || "";
     const readout = document.getElementById("sf-bestmove");
-    if (solvedCurrent) {
-      readout.textContent = `Stockfish : meilleur coup ${lastBestMove}`;
-    } else {
-      readout.textContent = "Stockfish actif (évaluation en direct)";
-    }
+    if (!solvedCurrent) readout.textContent = "Stockfish actif (évaluation en direct)";
   }
 }
 
-function analyzePosition(fen, playedMoveUci = null) {
+function analyzePosition(fen) {
   if (!sfReady || !stockfish) return;
   stockfish.postMessage("stop");
-  if (playedMoveUci) {
-    stockfish.postMessage(`position fen ${fen} moves ${playedMoveUci}`);
-  } else {
-    stockfish.postMessage(`position fen ${fen}`);
-  }
+  stockfish.postMessage(`position fen ${fen}`);
   stockfish.postMessage("go depth 12");
 }
 
@@ -197,31 +190,18 @@ function setupTabs() {
   });
 }
 
-// --- LOGIQUE ÉCHIQUIER ---
-function fenToMap(fen) {
-  const map = {};
-  const boardPart = fen.split(" ")[0];
-  const rows = boardPart.split("/");
-  const files = "abcdefgh";
-  rows.forEach((row, rIdx) => {
-    let fIdx = 0;
-    for (const ch of row) {
-      if (/\d/.test(ch)) fIdx += parseInt(ch, 10);
-      else {
-        map[files[fIdx] + (8 - rIdx)] = ch;
-        fIdx++;
-      }
-    }
-  });
-  return map;
-}
-
+// --- LOGIQUE ÉCHIQUIER + RÈGLES CHESS.JS ---
 function loadRandomPuzzle() {
   const theme = document.getElementById("theme-select").value;
   const pool = theme === "Mixte" ? PUZZLES : PUZZLES.filter(p => p.theme === theme);
   currentPuzzle = pool[Math.floor(Math.random() * pool.length)];
+
+  game = new Chess(currentPuzzle.fen);
   selectedSq = null;
+  legalMovesForSelected = [];
+  lastMove = null;
   solvedCurrent = false;
+  isAnimatingUndo = false;
 
   document.getElementById("exo-tag").textContent = currentPuzzle.theme;
   document.getElementById("exo-title").textContent = currentPuzzle.title;
@@ -229,13 +209,26 @@ function loadRandomPuzzle() {
   document.getElementById("feedback").className = "feedback hidden";
   document.getElementById("sf-bestmove").textContent = "Analyse Stockfish...";
 
-  renderBoard(fenToMap(currentPuzzle.fen));
-  analyzePosition(currentPuzzle.fen);
+  renderBoard();
+  analyzePosition(game.fen());
   startTimer();
 }
 
-function renderBoard(pieceMap) {
+function renderBoard(animateFrom = null, animateTo = null) {
   const board = document.getElementById("board");
+  let dx = 0, dy = 0;
+
+  if (animateFrom && animateTo) {
+    const fromEl = board.querySelector(`[data-sq="${animateFrom}"]`);
+    const toEl = board.querySelector(`[data-sq="${animateTo}"]`);
+    if (fromEl && toEl) {
+      const r1 = fromEl.getBoundingClientRect();
+      const r2 = toEl.getBoundingClientRect();
+      dx = r1.left - r2.left;
+      dy = r1.top - r2.top;
+    }
+  }
+
   board.innerHTML = "";
   const files = "abcdefgh";
 
@@ -246,9 +239,49 @@ function renderBoard(pieceMap) {
       sq.className = "square " + ((r + f) % 2 === 0 ? "dark" : "light");
       sq.dataset.sq = sqName;
 
-      if (pieceMap[sqName]) sq.textContent = PIECES[pieceMap[sqName]];
-      if (r === 1) sq.innerHTML += `<span class="coord-file">${files[f]}</span>`;
-      if (f === 0) sq.innerHTML += `<span class="coord-rank">${r}</span>`;
+      if (lastMove && (sqName === lastMove.from || sqName === lastMove.to)) {
+        sq.classList.add("last-move");
+      }
+      if (selectedSq === sqName) {
+        sq.classList.add("selected");
+      }
+
+      const legalMatch = legalMovesForSelected.find(m => m.to === sqName);
+      if (legalMatch) {
+        sq.classList.add(legalMatch.captured ? "legal-capture" : "legal-move");
+      }
+
+      const piece = game.get(sqName);
+      if (piece) {
+        const span = document.createElement("span");
+        span.className = `piece ${piece.color === "w" ? "white" : "black"}`;
+        span.textContent = PIECE_GLYPHS[piece.type];
+        sq.appendChild(span);
+
+        if (animateTo === sqName && (dx !== 0 || dy !== 0)) {
+          span.style.transition = "none";
+          span.style.transform = `translate(${dx}px, ${dy}px)`;
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              span.style.transition = "transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)";
+              span.style.transform = "translate(0, 0)";
+            });
+          });
+        }
+      }
+
+      if (r === 1) {
+        const cf = document.createElement("span");
+        cf.className = "coord-file";
+        cf.textContent = files[f];
+        sq.appendChild(cf);
+      }
+      if (f === 0) {
+        const cr = document.createElement("span");
+        cr.className = "coord-rank";
+        cr.textContent = r;
+        sq.appendChild(cr);
+      }
 
       sq.addEventListener("click", () => handleSquareClick(sqName));
       board.appendChild(sq);
@@ -257,68 +290,111 @@ function renderBoard(pieceMap) {
 }
 
 function handleSquareClick(sqName) {
-  if (solvedCurrent) return;
-  clearHighlights();
+  if (solvedCurrent || isAnimatingUndo) return;
 
-  if (!selectedSq) {
-    selectedSq = sqName;
-    document.querySelector(`[data-sq="${sqName}"]`).classList.add("selected");
-    return;
+  const clickedPiece = game.get(sqName);
+  const turn = game.turn();
+
+  // 1. Si une pièce est déjà sélectionnée et qu'on clique sur une case légale -> on joue le coup
+  if (selectedSq) {
+    const legalMove = legalMovesForSelected.find(m => m.to === sqName);
+    if (legalMove) {
+      executePlayerMove(selectedSq, sqName);
+      return;
+    }
   }
 
+  // 2. Si on clique sur la même pièce -> on désélectionne
   if (selectedSq === sqName) {
     selectedSq = null;
+    legalMovesForSelected = [];
+    renderBoard();
     return;
   }
 
+  // 3. Si on clique sur une de nos pièces -> on la sélectionne et on montre ses coups légaux
+  if (clickedPiece && clickedPiece.color === turn) {
+    selectedSq = sqName;
+    legalMovesForSelected = game.moves({ square: sqName, verbose: true });
+    renderBoard();
+    return;
+  }
+
+  // 4. Sinon (case vide ou pièce adverse non capturable) -> on annule simplement la sélection, SANS compter d'erreur
+  if (selectedSq) {
+    selectedSq = null;
+    legalMovesForSelected = [];
+    renderBoard();
+  }
+}
+
+function executePlayerMove(fromSq, toSq) {
+  const move = game.move({ from: fromSq, to: toSq, promotion: "q" });
+  if (!move) return;
+
+  selectedSq = null;
+  legalMovesForSelected = [];
+  lastMove = { from: fromSq, to: toSq };
+
   const elapsed = Math.round((Date.now() - startTime) / 1000);
-  const moveUci = `${selectedSq}${sqName}`;
-  const isCorrect = (selectedSq === currentPuzzle.from && sqName === currentPuzzle.to);
+  const isCorrect = (fromSq === currentPuzzle.from && toSq === currentPuzzle.to);
   const fb = document.getElementById("feedback");
 
   sessionStats.total++;
   sessionStats.times.push(elapsed);
+
+  renderBoard(fromSq, toSq);
+  analyzePosition(game.fen());
 
   if (isCorrect) {
     solvedCurrent = true;
     sessionStats.correct++;
     sessionStats.streak++;
     clearInterval(timerInterval);
-    document.querySelector(`[data-sq="${sqName}"]`).classList.add("correct");
+    const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
+    if (targetEl) targetEl.classList.add("correct");
     fb.className = "feedback ok";
-    fb.innerHTML = `<strong>✅ Bien joué !</strong> ${currentPuzzle.explanation}`;
-    document.getElementById("sf-bestmove").textContent = `Stockfish valide : ${currentPuzzle.from}➔${currentPuzzle.to}`;
-    logExoToSheet(true, elapsed, `${selectedSq}-${sqName}`);
+    fb.innerHTML = `<strong>✅ Bien joué (${move.san}) !</strong> ${currentPuzzle.explanation}`;
+    document.getElementById("sf-bestmove").textContent = `Stockfish valide : ${move.san}`;
+    logExoToSheet(true, elapsed, `${fromSq}-${toSq}`);
   } else {
     sessionStats.streak = 0;
     sessionStats.erreurs.push({
       theme: currentPuzzle.theme,
       titre: currentPuzzle.title,
-      coup_joue: `${selectedSq}-${sqName}`,
+      coup_joue: `${fromSq}-${toSq}`,
       meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`
     });
-    document.querySelector(`[data-sq="${sqName}"]`).classList.add("wrong");
+    const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
+    if (targetEl) targetEl.classList.add("wrong");
     fb.className = "feedback err";
-    fb.innerHTML = `<strong>❌ Gaffe ou coup imprécis (${selectedSq} ➔ ${sqName}).</strong> Regarde la barre d'évaluation Stockfish à gauche et réessaie.`;
-    analyzePosition(currentPuzzle.fen, moveUci);
-    logExoToSheet(false, elapsed, `${selectedSq}-${sqName}`);
+    fb.innerHTML = `<strong>❌ Coup imprécis (${move.san}).</strong> Ce n'est pas le meilleur coup ici. Réessaie !`;
+    logExoToSheet(false, elapsed, `${fromSq}-${toSq}`);
+
+    // Remet la pièce à sa place après une courte pause pour permettre de réessayer
+    isAnimatingUndo = true;
+    setTimeout(() => {
+      game.undo();
+      lastMove = null;
+      isAnimatingUndo = false;
+      renderBoard(toSq, fromSq);
+      analyzePosition(game.fen());
+    }, 750);
   }
 
-  selectedSq = null;
   updateScoreUI();
 }
 
 function showHint() {
-  if (!currentPuzzle) return;
-  clearHighlights();
-  document.querySelector(`[data-sq="${currentPuzzle.from}"]`).classList.add("hint");
+  if (!currentPuzzle || solvedCurrent) return;
+  selectedSq = currentPuzzle.from;
+  legalMovesForSelected = game.moves({ square: currentPuzzle.from, verbose: true });
+  renderBoard();
+  const fromEl = document.querySelector(`[data-sq="${currentPuzzle.from}"]`);
+  if (fromEl) fromEl.classList.add("hint");
   const fb = document.getElementById("feedback");
   fb.className = "feedback ok";
   fb.textContent = "💡 Indice : " + currentPuzzle.hint;
-}
-
-function clearHighlights() {
-  document.querySelectorAll(".square").forEach(s => s.classList.remove("selected", "hint", "correct", "wrong"));
 }
 
 function updateScoreUI() {
