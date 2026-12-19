@@ -9,18 +9,38 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <style>
-    /* Harmonisation des boutons Indice et Passer avec les cases Réussis / Série */
+    /* Harmonisation des 3 boutons (Indice, Chrono, Passer) avec les cartes */
+    .btn-group {
+      display: flex;
+      gap: 8px;
+    }
     #btn-hint,
+    #btn-timer-toggle,
     #btn-next {
       background-color: #131c31;
       color: #f8fafc;
       border: 1px solid #26334d;
+      padding: 11px 12px;
+      font-size: 0.88rem;
+      white-space: nowrap;
       transition: background-color 0.2s ease, border-color 0.2s ease;
     }
+    #btn-timer-toggle {
+      flex: 1;
+    }
     #btn-hint:hover,
+    #btn-timer-toggle:hover,
     #btn-next:hover {
       background-color: #1e293b;
       border-color: #334155;
+    }
+    #btn-timer-toggle.running {
+      border-color: #10b981;
+      color: #6ee7b7;
+    }
+    #btn-timer-toggle.paused {
+      border-color: #f59e0b;
+      color: #fcd34d;
     }
   </style>
 </head>
@@ -93,7 +113,8 @@
 
           <div class="btn-group">
             <button id="btn-hint" class="btn secondary">💡 Indice</button>
-            <button id="btn-next" class="btn primary">⏭️ Passer (Abandon)</button>
+            <button id="btn-timer-toggle" class="btn secondary">▶️ Commencer</button>
+            <button id="btn-next" class="btn primary">⏭️ Abandon</button>
           </div>
 
           <!-- Résumé détaillé en direct -->
