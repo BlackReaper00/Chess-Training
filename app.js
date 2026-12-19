@@ -1,6 +1,5 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbxaWQAbh3UP-46CUjFeqa-9LkwShBx40kVvR7WL_S3Wt6ab62PSkB32ZBs_8rtLCOmG/exec";
 
-// Glyphes pleins pour un contraste net (blancs et noirs stylés via CSS)
 const PIECE_GLYPHS = { p: "♟", r: "♜", n: "♞", b: "♝", q: "♛", k: "♚" };
 
 const PUZZLES = [
@@ -90,6 +89,82 @@ const PUZZLES = [
   }
 ];
 
+// --- BRUITAGES WEB AUDIO (sans fichiers externes) ---
+let soundEnabled = true;
+let audioCtx = null;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function playSound(type) {
+  if (!soundEnabled) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  if (type === "move" || type === "capture") {
+    // Son boisé sec type Chess.com
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type === "capture" ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(type === "capture" ? 210 : 155, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + (type === "capture" ? 0.085 : 0.06));
+    gain.gain.setValueAtTime(type === "capture" ? 0.38 : 0.28, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (type === "capture" ? 0.09 : 0.065));
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  } else if (type === "success") {
+    // Double note claire de réussite
+    [523.25, 659.25].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+      gain.gain.setValueAtTime(0.18, now + idx * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.09);
+      osc.stop(now + idx * 0.09 + 0.24);
+    });
+  } else if (type === "error") {
+    // Son grave d'erreur
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.linearRampToValueAtTime(110, now + 0.18);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.21);
+  } else if (type === "abandon") {
+    // Son descendant discret d'abandon
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.2);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.23);
+  }
+}
+
+// --- ÉTAT DE LA SESSION ---
 let game = null;
 let currentPuzzle = null;
 let selectedSq = null;
@@ -97,10 +172,24 @@ let legalMovesForSelected = [];
 let lastMove = null;
 let solvedCurrent = false;
 let isAnimatingUndo = false;
+let currentFails = 0;
+let currentHintUsed = false;
 let startTime = Date.now();
 let timerInterval = null;
-let sessionStats = { total: 0, correct: 0, streak: 0, times: [], erreurs: [] };
 let chartInstance = null;
+
+let sessionStats = {
+  exosDone: 0,
+  exosSolved: 0,
+  abandons: 0,
+  totalFailsBeforeSuccess: 0,
+  totalFailsAll: 0,
+  hintsUsed: 0,
+  streak: 0,
+  times: [],
+  erreurs: [],
+  history: []
+};
 
 // --- STOCKFISH ENGINE ---
 let stockfish = null;
@@ -169,14 +258,23 @@ function updateEvalBar(whitePercent, label) {
 document.addEventListener("DOMContentLoaded", () => {
   setupTabs();
   initStockfish();
-  document.getElementById("theme-select").addEventListener("change", loadRandomPuzzle);
-  document.getElementById("btn-next").addEventListener("click", loadRandomPuzzle);
+
+  document.getElementById("btn-sound").addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    const btn = document.getElementById("btn-sound");
+    btn.textContent = soundEnabled ? "🔊 Son" : "🔇 Muet";
+    btn.classList.toggle("muted", !soundEnabled);
+    if (soundEnabled) playSound("move");
+  });
+
+  document.getElementById("theme-select").addEventListener("change", () => loadRandomPuzzle(false));
+  document.getElementById("btn-next").addEventListener("click", () => loadRandomPuzzle(true));
   document.getElementById("btn-hint").addEventListener("click", showHint);
   document.getElementById("btn-save-session").addEventListener("click", saveSessionToSheet);
   document.getElementById("btn-refresh-stats").addEventListener("click", fetchSheetData);
   document.getElementById("btn-ask-gemini").addEventListener("click", askGeminiCoach);
 
-  loadRandomPuzzle();
+  loadRandomPuzzle(false);
   fetchSheetData();
 });
 
@@ -190,11 +288,51 @@ function setupTabs() {
   });
 }
 
+// --- GESTION DE L'ABANDON TOTAL ---
+function recordAbandon() {
+  const elapsed = Math.round((Date.now() - startTime) / 1000);
+  sessionStats.exosDone++;
+  sessionStats.abandons++;
+  sessionStats.streak = 0;
+  sessionStats.times.push(elapsed);
+
+  sessionStats.history.push({
+    id: currentPuzzle.id,
+    theme: currentPuzzle.theme,
+    statut: "ABANDON_TOTAL",
+    echecs_avant_abandon: currentFails,
+    indice_utilise: currentHintUsed,
+    temps_sec: elapsed
+  });
+
+  sessionStats.erreurs.push({
+    theme: currentPuzzle.theme,
+    titre: currentPuzzle.title,
+    type: "ABANDON_TOTAL",
+    echecs_avant_abandon: currentFails,
+    indice_utilise: currentHintUsed,
+    meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`
+  });
+
+  playSound("abandon");
+  const details = `ABANDON (${currentFails} échec${currentFails > 1 ? "s" : ""}${currentHintUsed ? ", Indice" : ""})`;
+  logExoToSheet(false, elapsed, details);
+  updateScoreUI();
+}
+
 // --- LOGIQUE ÉCHIQUIER + RÈGLES CHESS.JS ---
-function loadRandomPuzzle() {
+function loadRandomPuzzle(fromNextButton = false) {
+  if (fromNextButton && currentPuzzle && !solvedCurrent) {
+    recordAbandon();
+  }
+
   const theme = document.getElementById("theme-select").value;
   const pool = theme === "Mixte" ? PUZZLES : PUZZLES.filter(p => p.theme === theme);
-  currentPuzzle = pool[Math.floor(Math.random() * pool.length)];
+  let nextPuzzle = pool[Math.floor(Math.random() * pool.length)];
+  if (pool.length > 1 && currentPuzzle && nextPuzzle.id === currentPuzzle.id) {
+    nextPuzzle = pool[(pool.indexOf(nextPuzzle) + 1) % pool.length];
+  }
+  currentPuzzle = nextPuzzle;
 
   game = new Chess(currentPuzzle.fen);
   selectedSq = null;
@@ -202,6 +340,8 @@ function loadRandomPuzzle() {
   lastMove = null;
   solvedCurrent = false;
   isAnimatingUndo = false;
+  currentFails = 0;
+  currentHintUsed = false;
 
   document.getElementById("exo-tag").textContent = currentPuzzle.theme;
   document.getElementById("exo-title").textContent = currentPuzzle.title;
@@ -209,9 +349,22 @@ function loadRandomPuzzle() {
   document.getElementById("feedback").className = "feedback hidden";
   document.getElementById("sf-bestmove").textContent = "Analyse Stockfish...";
 
+  const nextBtn = document.getElementById("btn-next");
+  nextBtn.textContent = "⏭️ Passer (Abandon)";
+  nextBtn.className = "btn warn";
+
+  updateCurrentAttemptsBadge();
   renderBoard();
   analyzePosition(game.fen());
   startTimer();
+}
+
+function updateCurrentAttemptsBadge() {
+  const badge = document.getElementById("exo-attempts-badge");
+  const parts = [`${currentFails} échec${currentFails > 1 ? "s" : ""}`];
+  if (currentHintUsed) parts.push("💡 Indice");
+  badge.textContent = parts.join(" • ");
+  badge.classList.toggle("has-fails", currentFails > 0);
 }
 
 function renderBoard(animateFrom = null, animateTo = null) {
@@ -295,7 +448,6 @@ function handleSquareClick(sqName) {
   const clickedPiece = game.get(sqName);
   const turn = game.turn();
 
-  // 1. Si une pièce est déjà sélectionnée et qu'on clique sur une case légale -> on joue le coup
   if (selectedSq) {
     const legalMove = legalMovesForSelected.find(m => m.to === sqName);
     if (legalMove) {
@@ -304,7 +456,6 @@ function handleSquareClick(sqName) {
     }
   }
 
-  // 2. Si on clique sur la même pièce -> on désélectionne
   if (selectedSq === sqName) {
     selectedSq = null;
     legalMovesForSelected = [];
@@ -312,7 +463,6 @@ function handleSquareClick(sqName) {
     return;
   }
 
-  // 3. Si on clique sur une de nos pièces -> on la sélectionne et on montre ses coups légaux
   if (clickedPiece && clickedPiece.color === turn) {
     selectedSq = sqName;
     legalMovesForSelected = game.moves({ square: sqName, verbose: true });
@@ -320,7 +470,6 @@ function handleSquareClick(sqName) {
     return;
   }
 
-  // 4. Sinon (case vide ou pièce adverse non capturable) -> on annule simplement la sélection, SANS compter d'erreur
   if (selectedSq) {
     selectedSq = null;
     legalMovesForSelected = [];
@@ -332,6 +481,8 @@ function executePlayerMove(fromSq, toSq) {
   const move = game.move({ from: fromSq, to: toSq, promotion: "q" });
   if (!move) return;
 
+  playSound(move.captured ? "capture" : "move");
+
   selectedSq = null;
   legalMovesForSelected = [];
   lastMove = { from: fromSq, to: toSq };
@@ -340,233 +491,29 @@ function executePlayerMove(fromSq, toSq) {
   const isCorrect = (fromSq === currentPuzzle.from && toSq === currentPuzzle.to);
   const fb = document.getElementById("feedback");
 
-  sessionStats.total++;
-  sessionStats.times.push(elapsed);
-
   renderBoard(fromSq, toSq);
   analyzePosition(game.fen());
 
   if (isCorrect) {
     solvedCurrent = true;
-    sessionStats.correct++;
-    sessionStats.streak++;
-    clearInterval(timerInterval);
-    const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
-    if (targetEl) targetEl.classList.add("correct");
-    fb.className = "feedback ok";
-    fb.innerHTML = `<strong>✅ Bien joué (${move.san}) !</strong> ${currentPuzzle.explanation}`;
-    document.getElementById("sf-bestmove").textContent = `Stockfish valide : ${move.san}`;
-    logExoToSheet(true, elapsed, `${fromSq}-${toSq}`);
-  } else {
-    sessionStats.streak = 0;
-    sessionStats.erreurs.push({
-      theme: currentPuzzle.theme,
-      titre: currentPuzzle.title,
-      coup_joue: `${fromSq}-${toSq}`,
-      meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`
-    });
-    const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
-    if (targetEl) targetEl.classList.add("wrong");
-    fb.className = "feedback err";
-    fb.innerHTML = `<strong>❌ Coup imprécis (${move.san}).</strong> Ce n'est pas le meilleur coup ici. Réessaie !`;
-    logExoToSheet(false, elapsed, `${fromSq}-${toSq}`);
+    sessionStats.exosDone++;
+    sessionStats.exosSolved++;
+    sessionStats.totalFailsBeforeSuccess += currentFails;
+    sessionStats.times.push(elapsed);
 
-    // Remet la pièce à sa place après une courte pause pour permettre de réessayer
-    isAnimatingUndo = true;
-    setTimeout(() => {
-      game.undo();
-      lastMove = null;
-      isAnimatingUndo = false;
-      renderBoard(toSq, fromSq);
-      analyzePosition(game.fen());
-    }, 750);
-  }
-
-  updateScoreUI();
-}
-
-function showHint() {
-  if (!currentPuzzle || solvedCurrent) return;
-  selectedSq = currentPuzzle.from;
-  legalMovesForSelected = game.moves({ square: currentPuzzle.from, verbose: true });
-  renderBoard();
-  const fromEl = document.querySelector(`[data-sq="${currentPuzzle.from}"]`);
-  if (fromEl) fromEl.classList.add("hint");
-  const fb = document.getElementById("feedback");
-  fb.className = "feedback ok";
-  fb.textContent = "💡 Indice : " + currentPuzzle.hint;
-}
-
-function updateScoreUI() {
-  document.getElementById("score-val").textContent = `${sessionStats.correct} / ${sessionStats.total}`;
-  document.getElementById("streak-val").textContent = `${sessionStats.streak} 🔥`;
-}
-
-function startTimer() {
-  clearInterval(timerInterval);
-  startTime = Date.now();
-  timerInterval = setInterval(() => {
-    const sec = Math.floor((Date.now() - startTime) / 1000);
-    const m = String(Math.floor(sec / 60)).padStart(2, "0");
-    const s = String(sec % 60).padStart(2, "0");
-    document.getElementById("timer").textContent = `${m}:${s}`;
-  }, 1000);
-}
-
-// --- CONNEXION GOOGLE SHEETS & GEMINI ---
-async function fetchSheetData() {
-  const pill = document.getElementById("api-status");
-  try {
-    const res = await fetch(API_URL);
-    const data = await res.json();
-    if (data.status === "ok") {
-      pill.textContent = "Sheet connecté ✓";
-      pill.className = "status-pill ok";
-      renderStats(data.sessions || []);
-      renderThemeBreakdown(data.derniers_exos || []);
-      renderBilans(data.bilans || []);
-    }
-  } catch (err) {
-    pill.textContent = "Erreur connexion";
-    pill.className = "status-pill err";
-  }
-}
-
-function logExoToSheet(reussi, tempsSec, coupJoue) {
-  fetch(API_URL, {
-    method: "POST",
-    body: JSON.stringify({
-      action: "log_exo",
-      theme: currentPuzzle.theme,
-      id_exo: currentPuzzle.id,
-      reussi: reussi,
-      temps_sec: tempsSec,
-      coup_joue: coupJoue,
-      meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`
-    })
-  }).catch(() => {});
-}
-
-async function saveSessionToSheet() {
-  const msg = document.getElementById("save-msg");
-  if (sessionStats.total === 0) {
-    msg.textContent = "Fais au moins 1 exercice avant d'enregistrer.";
-    return;
-  }
-  msg.textContent = "Enregistrement en cours...";
-  const avgTime = Math.round(sessionStats.times.reduce((a, b) => a + b, 0) / sessionStats.times.length);
-
-  try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      body: JSON.stringify({
-        action: "log_session",
-        theme: document.getElementById("theme-select").value,
-        nb_exos: sessionStats.total,
-        reussis: sessionStats.correct,
-        temps_moyen_sec: avgTime
-      })
-    });
-    const data = await res.json();
-    msg.textContent = `✅ Session enregistrée ! Note : ${data.note_20}/20`;
-    fetchSheetData();
-  } catch {
-    msg.textContent = "❌ Erreur lors de l'enregistrement.";
-  }
-}
-
-async function askGeminiCoach() {
-  const box = document.getElementById("gemini-result");
-  box.classList.remove("hidden");
-  box.innerHTML = "⏳ Gemini analyse ta séance...";
-
-  try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      body: JSON.stringify({
-        action: "analyze_gemini",
-        stats: { total: sessionStats.total, reussis: sessionStats.correct },
-        erreurs: sessionStats.erreurs.slice(-10)
-      })
-    });
-    const json = await res.json();
-    if (json.status === "ok" && json.data) {
-      const d = json.data;
-      box.innerHTML = `
-        <strong>Note de la séance : ${d.note_20} / 20</strong><br><br>
-        <strong>🎯 Défaut principal :</strong> ${d.defaut_principal}<br>
-        <strong>📋 Plan d'action :</strong> ${d.plan_action}<br><br>
-        <em>${d.resume}</em>
-      `;
-      fetchSheetData();
+    if (currentFails === 0 && !currentHintUsed) {
+      sessionStats.streak++;
     } else {
-      box.textContent = "Erreur Gemini : " + (json.message || "Réponse invalide");
+      sessionStats.streak = 0;
     }
-  } catch {
-    box.textContent = "❌ Impossible de joindre le Coach Gemini.";
-  }
-}
 
-function renderStats(sessions) {
-  document.getElementById("stat-sessions").textContent = sessions.length;
-  if (!sessions.length) return;
+    sessionStats.history.push({
+      id: currentPuzzle.id,
+      theme: currentPuzzle.theme,
+      statut: "REUSSI",
+      echecs_avant_reussite: currentFails,
+      indice_utilise: currentHintUsed,
+      temps_sec: elapsed
+    });
 
-  const avgPrec = Math.round(sessions.reduce((s, r) => s + Number(r.Precision_Pct || 0), 0) / sessions.length);
-  const avgNote = (sessions.reduce((s, r) => s + Number(r.Note_20 || 0), 0) / sessions.length).toFixed(1);
-  document.getElementById("stat-precision").textContent = avgPrec + " %";
-  document.getElementById("stat-note").textContent = avgNote + " / 20";
-
-  const labels = sessions.map((s, i) => `S${i + 1}`);
-  const values = sessions.map(s => Number(s.Precision_Pct || 0));
-
-  const ctx = document.getElementById("progressChart").getContext("2d");
-  if (chartInstance) chartInstance.destroy();
-  chartInstance = new Chart(ctx, {
-    type: "line",
-    data: {
-      labels,
-      datasets: [{
-        label: "Précision (%)",
-        data: values,
-        borderColor: "#10b981",
-        backgroundColor: "rgba(16, 185, 129, 0.15)",
-        fill: true,
-        tension: 0.3
-      }]
-    },
-    options: { scales: { y: { min: 0, max: 100 } } }
-  });
-}
-
-function renderThemeBreakdown(exos) {
-  const container = document.getElementById("theme-breakdown");
-  if (!exos.length) return;
-  const map = {};
-  exos.forEach(e => {
-    const t = e.Theme || "Autre";
-    if (!map[t]) map[t] = { ok: 0, total: 0 };
-    map[t].total++;
-    if (e.Reussi === "OUI") map[t].ok++;
-  });
-
-  container.innerHTML = Object.entries(map).map(([theme, s]) => {
-    const pct = Math.round((s.ok / s.total) * 100);
-    return `
-      <div class="theme-stat-row">
-        <div class="theme-stat-top"><span>${theme}</span><span>${pct}% (${s.ok}/${s.total})</span></div>
-        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-      </div>
-    `;
-  }).join("");
-}
-
-function renderBilans(bilans) {
-  const list = document.getElementById("bilans-list");
-  if (!bilans.length) return;
-  list.innerHTML = bilans.reverse().map(b => `
-    <div class="bilan-item">
-      <strong>Note : ${b.Note_20}/20</strong> — ${b.Defaut_Principal}<br>
-      <span style="color:#94a3b8">${b.Plan_Action}</span>
-    </div>
-  `).join("");
-}
+    
