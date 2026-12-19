@@ -6,16 +6,18 @@
   <title>Chess Training</title>
   <link rel="icon" type="image/png" href="icon.png?v=2" />
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://jsdelivr.net"></script>
+  <script src="https://cloudflare.com"></script>
   <style>
-    /* Harmonisation du bouton Passer avec les cases Réussis / Série */
+    /* Harmonisation des boutons Indice et Passer avec les cases Réussis / Série */
+    #btn-hint,
     #btn-next {
       background-color: #131c31;
       color: #f8fafc;
       border: 1px solid #26334d;
       transition: background-color 0.2s ease, border-color 0.2s ease;
     }
+    #btn-hint:hover,
     #btn-next:hover {
       background-color: #1e293b;
       border-color: #334155;
