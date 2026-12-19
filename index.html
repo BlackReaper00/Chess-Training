@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cockpit Échecs — Entraînement & Coach IA</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">♟️ Cockpit Échecs <span class="badge">V1</span></div>
+    <nav class="nav-tabs">
+      <button class="tab-btn active" data-tab="train">Entraînement</button>
+      <button class="tab-btn" data-tab="stats">Courbe & Stats</button>
+      <button class="tab-btn" data-tab="coach">Coach Gemini</button>
+    </nav>
+    <div id="api-status" class="status-pill">Connexion Sheet...</div>
+  </header>
+
+  <main class="container">
+    <!-- ONGLET 1 : ENTRAÎNEMENT -->
+    <section id="tab-train" class="tab-panel active">
+      <div class="train-layout">
+        <div class="board-card">
+          <div id="board" class="chessboard"></div>
+          <div class="board-footer">
+            <span id="turn-indicator">Trait aux Blancs</span>
+            <span id="timer">00:00</span>
+          </div>
+        </div>
+
+        <div class="control-card">
+          <div class="theme-row">
+            <label for="theme-select">Thème :</label>
+            <select id="theme-select">
+              <option value="Mixte">Mixte (Recommandé)</option>
+              <option value="Pièces gratuites">Pièces gratuites</option>
+              <option value="Mat en 1">Mat en 1</option>
+              <option value="Ouvertures">Ouvertures</option>
+              <option value="Fourchettes">Fourchettes</option>
+            </select>
+          </div>
+
+          <div class="kpi-mini">
+            <div class="mini-box"><span>Score</span><strong id="score-val">0 / 0</strong></div>
+            <div class="mini-box"><span>Série</span><strong id="streak-val">0 🔥</strong></div>
+          </div>
+
+          <div class="mission-box">
+            <span id="exo-tag" class="tag">Thème</span>
+            <h2 id="exo-title">Chargement...</h2>
+            <p id="exo-desc">Clique sur la pièce puis sur la case cible.</p>
+          </div>
+
+          <div id="feedback" class="feedback hidden"></div>
+
+          <div class="btn-group">
+            <button id="btn-hint" class="btn secondary">💡 Indice</button>
+            <button id="btn-next" class="btn primary">Exercice suivant ➔</button>
+          </div>
+
+          <hr class="divider" />
+          <button id="btn-save-session" class="btn success full">💾 Enregistrer la session dans Google Sheets</button>
+          <p id="save-msg" class="small-msg"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ONGLET 2 : COURBE & STATS -->
+    <section id="tab-stats" class="tab-panel">
+      <div class="stats-grid">
+        <div class="stat-card"><span>Sessions jouées</span><strong id="stat-sessions">-</strong></div>
+        <div class="stat-card"><span>Précision moyenne</span><strong id="stat-precision">-</strong></div>
+        <div class="stat-card"><span>Note moyenne</span><strong id="stat-note">-</strong></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>Courbe de progression (Précision %)</h3>
+          <button id="btn-refresh-stats" class="btn secondary">🔄 Actualiser</button>
+        </div>
+        <canvas id="progressChart" height="100"></canvas>
+      </div>
+    </section>
+
+    <!-- ONGLET 3 : COACH GEMINI -->
+    <section id="tab-coach" class="tab-panel">
+      <div class="coach-card">
+        <h2>🤖 Coach IA Gemini</h2>
+        <p>Envoie tes erreurs de la session en cours à Gemini pour obtenir une note sur 20, ton défaut principal et ton prochain exercice.</p>
+        <button id="btn-ask-gemini" class="btn primary">✨ Analyser ma séance avec Gemini</button>
+        <div id="gemini-result" class="gemini-box hidden"></div>
+      </div>
+
+      <div class="coach-card">
+        <h3>Derniers bilans enregistrés</h3>
+        <div id="bilans-list" class="bilans-list">Aucun bilan pour le moment.</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
