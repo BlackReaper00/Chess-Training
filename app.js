@@ -516,4 +516,280 @@ function executePlayerMove(fromSq, toSq) {
       temps_sec: elapsed
     });
 
-    
+    clearInterval(timerInterval);
+    setTimeout(() => playSound("success"), 110);
+
+    const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
+    if (targetEl) targetEl.classList.add("correct");
+
+    const meta = [];
+    if (currentFails > 0) meta.push(`${currentFails} échec${currentFails > 1 ? "s" : ""} avant réussite`);
+    if (currentHintUsed) meta.push("indice utilisé");
+    const metaTxt = meta.length ? ` <em>(${meta.join(", ")})</em>` : " <em>(sans faute !)</em>";
+
+    fb.className = "feedback ok";
+    fb.innerHTML = `<strong>✅ Bien joué (${move.san}) !</strong>${metaTxt}<br>${currentPuzzle.explanation}`;
+    document.getElementById("sf-bestmove").textContent = `Stockfish valide : ${move.san}`;
+
+    const nextBtn = document.getElementById("btn-next");
+    nextBtn.textContent = "Exercice suivant ➔";
+    nextBtn.className = "btn primary";
+
+    const logDetails = `${fromSq}-${toSq} (${currentFails} échec${currentFails > 1 ? "s" : ""}${currentHintUsed ? ", Indice" : ""})`;
+    logExoToSheet(true, elapsed, logDetails);
+  } else {
+    currentFails++;
+    sessionStats.totalFailsAll++;
+    sessionStats.streak = 0;
+    sessionStats.erreurs.push({
+      theme: currentPuzzle.theme,
+      titre: currentPuzzle.title,
+      type: "ECHEC_TENTATIVE",
+      coup_joue: `${fromSq}-${toSq}`,
+      meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`,
+      indice_utilise: currentHintUsed
+    });
+
+    setTimeout(() => playSound("error"), 120);
+    const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
+    if (targetEl) targetEl.classList.add("wrong");
+    fb.className = "feedback err";
+    fb.innerHTML = `<strong>❌ Coup imprécis (${move.san}).</strong> Échec n°${currentFails} sur cet exercice — réessaie !`;
+
+    updateCurrentAttemptsBadge();
+
+    isAnimatingUndo = true;
+    setTimeout(() => {
+      game.undo();
+      lastMove = null;
+      isAnimatingUndo = false;
+      renderBoard(toSq, fromSq);
+      analyzePosition(game.fen());
+    }, 750);
+  }
+
+  updateScoreUI();
+}
+
+function showHint() {
+  if (!currentPuzzle || solvedCurrent) return;
+  if (!currentHintUsed) {
+    currentHintUsed = true;
+    sessionStats.hintsUsed++;
+    updateCurrentAttemptsBadge();
+    updateScoreUI();
+  }
+  selectedSq = currentPuzzle.from;
+  legalMovesForSelected = game.moves({ square: currentPuzzle.from, verbose: true });
+  renderBoard();
+  const fromEl = document.querySelector(`[data-sq="${currentPuzzle.from}"]`);
+  if (fromEl) fromEl.classList.add("hint");
+  const fb = document.getElementById("feedback");
+  fb.className = "feedback ok";
+  fb.textContent = "💡 Indice (compté dans le résumé) : " + currentPuzzle.hint;
+}
+
+function updateScoreUI() {
+  document.getElementById("score-val").textContent = `${sessionStats.exosSolved} / ${sessionStats.exosDone}`;
+  document.getElementById("streak-val").textContent = `${sessionStats.streak} 🔥`;
+  document.getElementById("sum-fails").textContent = sessionStats.totalFailsAll;
+  document.getElementById("sum-abandons").textContent = sessionStats.abandons;
+  document.getElementById("sum-hints").textContent = sessionStats.hintsUsed;
+
+  const recap = document.getElementById("coach-session-recap");
+  if (sessionStats.exosDone === 0 && sessionStats.totalFailsAll === 0) {
+    recap.textContent = "Aucun exercice terminé pour le moment.";
+  } else {
+    recap.innerHTML = `
+      <strong>Bilan en cours :</strong> ${sessionStats.exosSolved}/${sessionStats.exosDone} exercices réussis •
+      <strong>${sessionStats.totalFailsAll}</strong> échec(s) avant réussite •
+      <strong>${sessionStats.abandons}</strong> abandon(s) total(aux) •
+      <strong>${sessionStats.hintsUsed}</strong> indice(s) utilisé(s).
+    `;
+  }
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  startTime = Date.now();
+  timerInterval = setInterval(() => {
+    const sec = Math.floor((Date.now() - startTime) / 1000);
+    const m = String(Math.floor(sec / 60)).padStart(2, "0");
+    const s = String(sec % 60).padStart(2, "0");
+    document.getElementById("timer").textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+// --- CONNEXION GOOGLE SHEETS & GEMINI ---
+async function fetchSheetData() {
+  const pill = document.getElementById("api-status");
+  try {
+    const res = await fetch(API_URL);
+    const data = await res.json();
+    if (data.status === "ok") {
+      pill.textContent = "Sheet connecté ✓";
+      pill.className = "status-pill ok";
+      renderStats(data.sessions || []);
+      renderThemeBreakdown(data.derniers_exos || []);
+      renderBilans(data.bilans || []);
+    }
+  } catch (err) {
+    pill.textContent = "Erreur connexion";
+    pill.className = "status-pill err";
+  }
+}
+
+function logExoToSheet(reussi, tempsSec, coupJoue) {
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify({
+      action: "log_exo",
+      theme: currentPuzzle.theme,
+      id_exo: currentPuzzle.id,
+      reussi: reussi,
+      temps_sec: tempsSec,
+      coup_joue: coupJoue,
+      meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`
+    })
+  }).catch(() => {});
+}
+
+async function saveSessionToSheet() {
+  const msg = document.getElementById("save-msg");
+  if (sessionStats.exosDone === 0) {
+    msg.textContent = "Termine ou passe au moins 1 exercice avant d'enregistrer.";
+    return;
+  }
+  msg.textContent = "Enregistrement en cours...";
+  const avgTime = sessionStats.times.length
+    ? Math.round(sessionStats.times.reduce((a, b) => a + b, 0) / sessionStats.times.length)
+    : 0;
+
+  // Score pondéré qui pénalise les échecs avant réussite, les abandons et les indices
+  const rawScore = Math.max(
+    0,
+    sessionStats.exosSolved - (sessionStats.totalFailsBeforeSuccess * 0.25) - (sessionStats.hintsUsed * 0.35)
+  );
+  const effectiveSolved = Math.round(rawScore * 10) / 10;
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "log_session",
+        theme: `${document.getElementById("theme-select").value} (${sessionStats.totalFailsAll} éch, ${sessionStats.abandons} ab, ${sessionStats.hintsUsed} ind)`,
+        nb_exos: sessionStats.exosDone,
+        reussis: effectiveSolved,
+        temps_moyen_sec: avgTime
+      })
+    });
+    const data = await res.json();
+    msg.textContent = `✅ Session enregistrée ! Note pondérée : ${data.note_20}/20`;
+    fetchSheetData();
+  } catch {
+    msg.textContent = "❌ Erreur lors de l'enregistrement.";
+  }
+}
+
+async function askGeminiCoach() {
+  const box = document.getElementById("gemini-result");
+  box.classList.remove("hidden");
+  box.innerHTML = "⏳ Gemini analyse ta séance (échecs, abandons, indices)...";
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "analyze_gemini",
+        stats: {
+          exercices_termines: sessionStats.exosDone,
+          reussis: sessionStats.exosSolved,
+          abandons_totaux: sessionStats.abandons,
+          echecs_avant_reussite_total: sessionStats.totalFailsAll,
+          indices_utilises: sessionStats.hintsUsed,
+          detail_par_exo: sessionStats.history.slice(-15)
+        },
+        erreurs: sessionStats.erreurs.slice(-15)
+      })
+    });
+    const json = await res.json();
+    if (json.status === "ok" && json.data) {
+      const d = json.data;
+      box.innerHTML = `
+        <strong>Note de la séance : ${d.note_20} / 20</strong><br><br>
+        <strong>🎯 Défaut principal :</strong> ${d.defaut_principal}<br>
+        <strong>📋 Plan d'action :</strong> ${d.plan_action}<br><br>
+        <em>${d.resume}</em>
+      `;
+      fetchSheetData();
+    } else {
+      box.textContent = "Erreur Gemini : " + (json.message || "Réponse invalide");
+    }
+  } catch {
+    box.textContent = "❌ Impossible de joindre le Coach Gemini.";
+  }
+}
+
+function renderStats(sessions) {
+  document.getElementById("stat-sessions").textContent = sessions.length;
+  if (!sessions.length) return;
+
+  const avgPrec = Math.round(sessions.reduce((s, r) => s + Number(r.Precision_Pct || 0), 0) / sessions.length);
+  const avgNote = (sessions.reduce((s, r) => s + Number(r.Note_20 || 0), 0) / sessions.length).toFixed(1);
+  document.getElementById("stat-precision").textContent = avgPrec + " %";
+  document.getElementById("stat-note").textContent = avgNote + " / 20";
+
+  const labels = sessions.map((s, i) => `S${i + 1}`);
+  const values = sessions.map(s => Number(s.Precision_Pct || 0));
+
+  const ctx = document.getElementById("progressChart").getContext("2d");
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "Précision (%)",
+        data: values,
+        borderColor: "#10b981",
+        backgroundColor: "rgba(16, 185, 129, 0.15)",
+        fill: true,
+        tension: 0.3
+      }]
+    },
+    options: { scales: { y: { min: 0, max: 100 } } }
+  });
+}
+
+function renderThemeBreakdown(exos) {
+  const container = document.getElementById("theme-breakdown");
+  if (!exos.length) return;
+  const map = {};
+  exos.forEach(e => {
+    const t = e.Theme || "Autre";
+    if (!map[t]) map[t] = { ok: 0, total: 0 };
+    map[t].total++;
+    if (e.Reussi === "OUI") map[t].ok++;
+  });
+
+  container.innerHTML = Object.entries(map).map(([theme, s]) => {
+    const pct = Math.round((s.ok / s.total) * 100);
+    return `
+      <div class="theme-stat-row">
+        <div class="theme-stat-top"><span>${theme}</span><span>${pct}% (${s.ok}/${s.total})</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderBilans(bilans) {
+  const list = document.getElementById("bilans-list");
+  if (!bilans.length) return;
+  list.innerHTML = bilans.reverse().map(b => `
+    <div class="bilan-item">
+      <strong>Note : ${b.Note_20}/20</strong> — ${b.Defaut_Principal}<br>
+      <span style="color:#94a3b8">${b.Plan_Action}</span>
+    </div>
+  `).join("");
+}
