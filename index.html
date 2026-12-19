@@ -21,6 +21,7 @@
       <button class="tab-btn" data-tab="coach">Coach Gemini</button>
     </nav>
     <div class="status-group">
+      <button id="btn-sound" class="sound-pill" title="Activer / couper les bruitages">🔊 Son</button>
       <div id="sf-status" class="status-pill">Stockfish...</div>
       <div id="api-status" class="status-pill">Connexion Sheet...</div>
     </div>
@@ -60,12 +61,15 @@
           </div>
 
           <div class="kpi-mini">
-            <div class="mini-box"><span>Score</span><strong id="score-val">0 / 0</strong></div>
+            <div class="mini-box"><span>Réussis</span><strong id="score-val">0 / 0</strong></div>
             <div class="mini-box"><span>Série</span><strong id="streak-val">0 🔥</strong></div>
           </div>
 
           <div class="mission-box">
-            <span id="exo-tag" class="tag">Thème</span>
+            <div class="mission-top">
+              <span id="exo-tag" class="tag">Thème</span>
+              <span id="exo-attempts-badge" class="attempts-badge">0 échec</span>
+            </div>
             <h2 id="exo-title">Chargement...</h2>
             <p id="exo-desc">Clique sur une de tes pièces blanches pour voir ses coups légaux.</p>
           </div>
@@ -74,12 +78,33 @@
 
           <div class="btn-group">
             <button id="btn-hint" class="btn secondary">💡 Indice</button>
-            <button id="btn-next" class="btn primary">Exercice suivant ➔</button>
+            <button id="btn-next" class="btn primary">⏭️ Passer (Abandon)</button>
           </div>
 
-          <hr class="divider" />
-          <button id="btn-save-session" class="btn success full">💾 Enregistrer la session dans Google Sheets</button>
-          <p id="save-msg" class="small-msg"></p>
+          <!-- Résumé détaillé en direct -->
+          <div class="session-summary-box">
+            <div class="summary-title">Résumé de la session en cours</div>
+            <div class="summary-grid">
+              <div class="summary-item">
+                <span>Échecs avant réussite</span>
+                <strong id="sum-fails">0</strong>
+              </div>
+              <div class="summary-item">
+                <span>Abandons totaux</span>
+                <strong id="sum-abandons">0</strong>
+              </div>
+              <div class="summary-item">
+                <span>Indices utilisés</span>
+                <strong id="sum-hints">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="bottom-actions">
+            <hr class="divider" />
+            <button id="btn-save-session" class="btn success full">💾 Enregistrer la session dans Google Sheets</button>
+            <p id="save-msg" class="small-msg"></p>
+          </div>
         </div>
       </div>
     </section>
@@ -110,7 +135,8 @@
     <section id="tab-coach" class="tab-panel">
       <div class="coach-card">
         <h2>🤖 Coach IA Gemini</h2>
-        <p>Envoie tes erreurs de la session en cours à Gemini pour obtenir une note sur 20, ton défaut principal et ton prochain exercice.</p>
+        <p>Envoie le résumé complet de ta séance (échecs avant réussite, abandons totaux, indices utilisés et coups joués) à Gemini pour obtenir une note sur 20 et ton prochain axe de travail.</p>
+        <div id="coach-session-recap" class="coach-recap">Aucun exercice terminé pour le moment.</div>
         <button id="btn-ask-gemini" class="btn primary">✨ Analyser ma séance avec Gemini</button>
         <div id="gemini-result" class="gemini-box hidden"></div>
       </div>
