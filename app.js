@@ -4,84 +4,84 @@ const PIECE_GLYPHS = { p: "♟", r: "♜", n: "♞", b: "♝", q: "♛", k: "♚
 
 const PUZZLES = [
   {
-    id: "OUV-1", theme: "Ouvertures", title: "Prends le centre dès le 1er coup",
+    id: "OUV-1", theme: "Ouvertures", elo: 500, title: "Prends le centre dès le 1er coup",
     desc: "Ouvre le jeu en contrôlant le centre et en libérant ton Fou et ta Dame.",
     fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
     from: "e2", to: "e4", hint: "Avance le pion devant ton Roi de deux cases.",
     explanation: "e4 contrôle d5 et f5 et libère immédiatement le Fou f1 et la Dame."
   },
   {
-    id: "OUV-2", theme: "Ouvertures", title: "Développe une pièce légère",
+    id: "OUV-2", theme: "Ouvertures", elo: 550, title: "Développe une pièce légère",
     desc: "Sors ton Cavalier vers le centre en attaquant le pion adverse e5.",
     fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
     from: "g1", to: "f3", hint: "Utilise le Cavalier côté Roi.",
     explanation: "Cf3 développe une pièce et attaque le pion e5 en gagnant un temps."
   },
   {
-    id: "OUV-3", theme: "Ouvertures", title: "Mets ton Roi à l'abri",
+    id: "OUV-3", theme: "Ouvertures", elo: 600, title: "Mets ton Roi à l'abri",
     desc: "Tes pièces légères sont sorties. Effectue le petit roque.",
     fen: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
     from: "e1", to: "g1", hint: "Déplace le Roi de deux cases vers la droite.",
     explanation: "Le petit roque sécurise le Roi et active la Tour h1."
   },
   {
-    id: "FREE-1", theme: "Pièces gratuites", title: "Punir une Dame sortie trop tôt",
+    id: "FREE-1", theme: "Pièces gratuites", elo: 550, title: "Punir une Dame sortie trop tôt",
     desc: "Les Noirs ont laissé leur Dame sans protection au centre. Capture-la !",
     fen: "rnb1kbnr/pppp1ppp/8/4q3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 4",
     from: "f3", to: "e5", hint: "Regarde ce que ton Cavalier f3 peut manger.",
     explanation: "La Dame en e5 n'était pas défendue : tu gagnes la Dame gratuitement."
   },
   {
-    id: "FREE-2", theme: "Pièces gratuites", title: "Tour offerte en diagonale",
+    id: "FREE-2", theme: "Pièces gratuites", elo: 600, title: "Tour offerte en diagonale",
     desc: "Une pièce noire au coin de l'échiquier n'est plus protégée.",
     fen: "rnbqkbnr/pppppp1p/8/8/8/1P6/PBP1PPPP/RN1QKBNR w KQkq - 0 3",
     from: "b2", to: "h8", hint: "Suis la grande diagonale de ton Fou b2.",
     explanation: "Sans le pion g7, le Fou b2 traverse tout l'échiquier et prend la Tour h8."
   },
   {
-    id: "FREE-3", theme: "Pièces gratuites", title: "Fou non défendu au centre",
+    id: "FREE-3", theme: "Pièces gratuites", elo: 600, title: "Fou non défendu au centre",
     desc: "Repère la pièce noire posée gratuitement sur une case centrale.",
     fen: "rnbqk1nr/pppp1ppp/8/4p3/4b3/2N5/PPPP1PPP/R1BQKBNR w KQkq - 0 4",
     from: "c3", to: "e4", hint: "Ton Cavalier c3 contrôle la case e4.",
     explanation: "Toujours vérifier ce que l'adversaire laisse en prise après son coup."
   },
   {
-    id: "MAT-1", theme: "Mat en 1", title: "Le Mat du Couloir",
+    id: "MAT-1", theme: "Mat en 1", elo: 600, title: "Le Mat du Couloir",
     desc: "Le Roi noir est coincé derrière ses propres pions. Termine la partie !",
     fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
     from: "d1", to: "d8", hint: "Monte ta Tour tout en haut de la colonne d.",
     explanation: "Td8# est échec et mat : le Roi ne peut pas s'échapper à cause de ses pions."
   },
   {
-    id: "MAT-2", theme: "Mat en 1", title: "Le Baiser de la Mort",
+    id: "MAT-2", theme: "Mat en 1", elo: 650, title: "Le Baiser de la Mort",
     desc: "Ta Dame et ton Fou visent la case faible f7. Finis la partie en 1 coup.",
     fen: "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
     from: "h5", to: "f7", hint: "La Dame capture le pion f7, protégée par le Fou c4.",
     explanation: "Dxf7# : le Roi noir ne peut ni prendre la Dame ni fuir."
   },
   {
-    id: "MAT-3", theme: "Mat en 1", title: "Mat avec Dame et Roi",
+    id: "MAT-3", theme: "Mat en 1", elo: 650, title: "Mat avec Dame et Roi",
     desc: "Ton Roi coupe les cases de fuite. Donne le mat avec ta Dame.",
     fen: "6k1/8/6K1/8/8/8/8/4Q3 w - - 0 1",
     from: "e1", to: "e8", hint: "Amène la Dame sur la 8e rangée.",
     explanation: "De8# coupe toute la 8e rangée pendant que ton Roi contrôle g7 et h7."
   },
   {
-    id: "FORK-1", theme: "Fourchettes", title: "Fourchette de Cavalier",
+    id: "FORK-1", theme: "Fourchettes", elo: 700, title: "Fourchette de Cavalier",
     desc: "Attaque en même temps le Roi et la Tour adverse avec un seul coup.",
     fen: "r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1",
     from: "b5", to: "c7", hint: "Cherche la case où le Cavalier attaque e8 et a8.",
     explanation: "Cc7+ fait échec au Roi et gagne la Tour a8 au coup suivant."
   },
   {
-    id: "FORK-2", theme: "Fourchettes", title: "Fourchette de Pion",
+    id: "FORK-2", theme: "Fourchettes", elo: 650, title: "Fourchette de Pion",
     desc: "Un simple pion peut attaquer deux pièces mineures en même temps.",
     fen: "4k3/8/8/2n1b3/8/3P4/8/4K3 w - - 0 1",
     from: "d3", to: "d4", hint: "Avance le pion d3 d'une case.",
     explanation: "d4 attaque simultanément le Cavalier c5 et le Fou e5."
   },
   {
-    id: "FORK-3", theme: "Fourchettes", title: "Double attaque de Dame",
+    id: "FORK-3", theme: "Fourchettes", elo: 750, title: "Double attaque de Dame",
     desc: "Fais échec au Roi tout en attaquant la Tour h8 non protégée.",
     fen: "4k2r/8/8/8/8/8/4Q3/4K3 w - - 0 1",
     from: "e2", to: "e5", hint: "Monte ta Dame sur la colonne e pour aligner h8 en diagonale.",
@@ -160,7 +160,7 @@ function playSound(type) {
   }
 }
 
-// --- ÉTAT DE LA SESSION & CHRONO MANUEL ---
+// --- ÉTAT DE LA SESSION & CHRONO ---
 let game = null;
 let currentPuzzle = null;
 let selectedSq = null;
@@ -172,25 +172,33 @@ let currentFails = 0;
 let currentHintUsed = false;
 let chartInstance = null;
 
-// Chrono contrôlé par le bouton Commencer / Pause / Continuer
+let currentSessionId = "SES-" + Date.now();
+let lastSavedSessionForCoach = null;
+
 let hasStartedSession = false;
 let timerRunning = false;
 let puzzleElapsedMs = 0;
 let timerLastTick = null;
 let timerInterval = null;
 
-let sessionStats = {
-  exosDone: 0,
-  exosSolved: 0,
-  abandons: 0,
-  totalFailsBeforeSuccess: 0,
-  totalFailsAll: 0,
-  hintsUsed: 0,
-  streak: 0,
-  times: [],
-  erreurs: [],
-  history: []
-};
+function createEmptySessionStats() {
+  return {
+    exosDone: 0,
+    exosSolved: 0,
+    exosSansErreur: 0,
+    abandons: 0,
+    totalFailsBeforeSuccess: 0,
+    totalFailsAll: 0,
+    hintsUsed: 0,
+    streak: 0,
+    times: [],
+    elos: [],
+    erreurs: [],
+    history: []
+  };
+}
+
+let sessionStats = createEmptySessionStats();
 
 function getElapsedSec() {
   const runningMs = timerRunning && timerLastTick ? Date.now() - timerLastTick : 0;
@@ -269,6 +277,13 @@ function resetTimerForNewPuzzle() {
     updateTimerButton();
   }
 }
+
+// Auto-pause si l'utilisateur change d'onglet (évite les temps AFK à 198s)
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && timerRunning) {
+    pauseTimer();
+  }
+});
 
 // --- STOCKFISH ENGINE ---
 let stockfish = null;
@@ -376,10 +391,12 @@ function recordAbandon() {
   sessionStats.abandons++;
   sessionStats.streak = 0;
   sessionStats.times.push(elapsed);
+  sessionStats.elos.push(currentPuzzle.elo || 600);
 
   sessionStats.history.push({
     id: currentPuzzle.id,
     theme: currentPuzzle.theme,
+    elo: currentPuzzle.elo || 600,
     statut: "ABANDON_TOTAL",
     echecs_avant_abandon: currentFails,
     indice_utilise: currentHintUsed,
@@ -387,17 +404,19 @@ function recordAbandon() {
   });
 
   sessionStats.erreurs.push({
+    id_exo: currentPuzzle.id,
     theme: currentPuzzle.theme,
+    elo_exo: currentPuzzle.elo || 600,
     titre: currentPuzzle.title,
     type: "ABANDON_TOTAL",
-    echecs_avant_abandon: currentFails,
+    nb_echecs: currentFails,
     indice_utilise: currentHintUsed,
+    temps_sec: elapsed,
     meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`
   });
 
   playSound("abandon");
-  const details = `ABANDON (${currentFails} échec${currentFails > 1 ? "s" : ""}${currentHintUsed ? ", Indice" : ""})`;
-  logExoToSheet(false, elapsed, details);
+  logExoToSheet(false, elapsed, "ABANDON");
   updateScoreUI();
 }
 
@@ -526,6 +545,11 @@ function renderBoard(animateFrom = null, animateTo = null) {
 function handleSquareClick(sqName) {
   if (solvedCurrent || isAnimatingUndo) return;
 
+  // Démarre/reprend le chrono automatiquement dès qu'on touche l'échiquier (fini les 0 sec !)
+  if (!timerRunning) {
+    startTimer();
+  }
+
   const clickedPiece = game.get(sqName);
   const turn = game.turn();
 
@@ -582,8 +606,10 @@ function executePlayerMove(fromSq, toSq) {
     sessionStats.exosSolved++;
     sessionStats.totalFailsBeforeSuccess += currentFails;
     sessionStats.times.push(elapsed);
+    sessionStats.elos.push(currentPuzzle.elo || 600);
 
     if (currentFails === 0 && !currentHintUsed) {
+      sessionStats.exosSansErreur++;
       sessionStats.streak++;
     } else {
       sessionStats.streak = 0;
@@ -592,6 +618,7 @@ function executePlayerMove(fromSq, toSq) {
     sessionStats.history.push({
       id: currentPuzzle.id,
       theme: currentPuzzle.theme,
+      elo: currentPuzzle.elo || 600,
       statut: "REUSSI",
       echecs_avant_reussite: currentFails,
       indice_utilise: currentHintUsed,
@@ -616,16 +643,19 @@ function executePlayerMove(fromSq, toSq) {
     nextBtn.textContent = "Suivant ➔";
     nextBtn.className = "btn primary";
 
-    const logDetails = `${fromSq}-${toSq} (${currentFails} échec${currentFails > 1 ? "s" : ""}${currentHintUsed ? ", Indice" : ""})`;
-    logExoToSheet(true, elapsed, logDetails);
+    // Envoi PROPRE vers Google Sheets (Nb_Echecs et Nb_Indices séparés)
+    logExoToSheet(true, elapsed, `${fromSq}-${toSq}`);
   } else {
     currentFails++;
     sessionStats.totalFailsAll++;
     sessionStats.streak = 0;
     sessionStats.erreurs.push({
+      id_exo: currentPuzzle.id,
       theme: currentPuzzle.theme,
+      elo_exo: currentPuzzle.elo || 600,
       titre: currentPuzzle.title,
       type: "ECHEC_TENTATIVE",
+      temps_sec: elapsed,
       coup_joue: `${fromSq}-${toSq}`,
       meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`,
       indice_utilise: currentHintUsed
@@ -654,6 +684,8 @@ function executePlayerMove(fromSq, toSq) {
 
 function showHint() {
   if (!currentPuzzle || solvedCurrent) return;
+  if (!timerRunning) startTimer();
+
   if (!currentHintUsed) {
     currentHintUsed = true;
     sessionStats.hintsUsed++;
@@ -678,14 +710,15 @@ function updateScoreUI() {
   document.getElementById("sum-hints").textContent = sessionStats.hintsUsed;
 
   const recap = document.getElementById("coach-session-recap");
-  if (sessionStats.exosDone === 0 && sessionStats.totalFailsAll === 0) {
+  const activeStats = sessionStats.exosDone > 0 ? sessionStats : (lastSavedSessionForCoach || sessionStats);
+  if (activeStats.exosDone === 0 && activeStats.totalFailsAll === 0) {
     recap.textContent = "Aucun exercice terminé pour le moment.";
   } else {
     recap.innerHTML = `
-      <strong>Bilan en cours :</strong> ${sessionStats.exosSolved}/${sessionStats.exosDone} exercices réussis •
-      <strong>${sessionStats.totalFailsAll}</strong> échec(s) avant réussite •
-      <strong>${sessionStats.abandons}</strong> abandon(s) total(aux) •
-      <strong>${sessionStats.hintsUsed}</strong> indice(s) utilisé(s).
+      <strong>Bilan prêt pour analyse :</strong> ${activeStats.exosSolved}/${activeStats.exosDone} réussis (${activeStats.exosSansErreur} sans faute) •
+      <strong>${activeStats.totalFailsAll}</strong> échec(s) •
+      <strong>${activeStats.abandons}</strong> abandon(s) •
+      <strong>${activeStats.hintsUsed}</strong> indice(s).
     `;
   }
 }
@@ -714,9 +747,13 @@ function logExoToSheet(reussi, tempsSec, coupJoue) {
     method: "POST",
     body: JSON.stringify({
       action: "log_exo",
+      session_id: currentSessionId,
       theme: currentPuzzle.theme,
       id_exo: currentPuzzle.id,
+      elo_exo: currentPuzzle.elo || 600,
       reussi: reussi,
+      nb_echecs: currentFails,
+      nb_indices: currentHintUsed ? 1 : 0,
       temps_sec: tempsSec,
       coup_joue: coupJoue,
       meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`
@@ -735,26 +772,34 @@ async function saveSessionToSheet() {
     ? Math.round(sessionStats.times.reduce((a, b) => a + b, 0) / sessionStats.times.length)
     : 0;
 
-  const rawScore = Math.max(
-    0,
-    sessionStats.exosSolved - (sessionStats.totalFailsBeforeSuccess * 0.25) - (sessionStats.hintsUsed * 0.35)
-  );
-  const effectiveSolved = Math.round(rawScore * 10) / 10;
-
   try {
     const res = await fetch(API_URL, {
       method: "POST",
       body: JSON.stringify({
         action: "log_session",
-        theme: `${document.getElementById("theme-select").value} (${sessionStats.totalFailsAll} éch, ${sessionStats.abandons} ab, ${sessionStats.hintsUsed} ind)`,
+        session_id: currentSessionId,
+        theme: document.getElementById("theme-select").value,
         nb_exos: sessionStats.exosDone,
-        reussis: effectiveSolved,
+        reussis: sessionStats.exosSolved,
+        sans_erreur: sessionStats.exosSansErreur,
+        nb_echecs: sessionStats.totalFailsAll,
+        abandons: sessionStats.abandons,
+        nb_indices: sessionStats.hintsUsed,
         temps_moyen_sec: avgTime
       })
     });
     const data = await res.json();
-    msg.textContent = `✅ Session enregistrée ! Note pondérée : ${data.note_20}/20`;
-    fetchSheetData();
+    if (data.status === "ok") {
+      msg.textContent = `✅ Session enregistrée ! Précision : ${data.precision_pct}% | Note : ${data.note_20}/20`;
+      // Sauvegarde pour le Coach Gemini même après réinitialisation de la session
+      lastSavedSessionForCoach = JSON.parse(JSON.stringify(sessionStats));
+      currentSessionId = "SES-" + Date.now();
+      sessionStats = createEmptySessionStats();
+      updateScoreUI();
+      fetchSheetData();
+    } else {
+      msg.textContent = "❌ Erreur : " + (data.message || "Échec sauvegarde");
+    }
   } catch {
     msg.textContent = "❌ Erreur lors de l'enregistrement.";
   }
@@ -762,8 +807,20 @@ async function saveSessionToSheet() {
 
 async function askGeminiCoach() {
   const box = document.getElementById("gemini-result");
+  const activeStats = sessionStats.exosDone > 0 ? sessionStats : lastSavedSessionForCoach;
+
+  if (!activeStats || activeStats.exosDone === 0) {
+    box.classList.remove("hidden");
+    box.textContent = "Termine au moins 1 exercice avant de demander une analyse au Coach Gemini.";
+    return;
+  }
+
   box.classList.remove("hidden");
-  box.innerHTML = "⏳ Gemini analyse ta séance (échecs, abandons, indices)...";
+  box.innerHTML = "⏳ Gemini analyse ta séance (échecs, abandons, indices, temps)...";
+
+  const avgElo = activeStats.elos.length
+    ? Math.round(activeStats.elos.reduce((a, b) => a + b, 0) / activeStats.elos.length)
+    : 600;
 
   try {
     const res = await fetch(API_URL, {
@@ -771,14 +828,16 @@ async function askGeminiCoach() {
       body: JSON.stringify({
         action: "analyze_gemini",
         stats: {
-          exercices_termines: sessionStats.exosDone,
-          reussis: sessionStats.exosSolved,
-          abandons_totaux: sessionStats.abandons,
-          echecs_avant_reussite_total: sessionStats.totalFailsAll,
-          indices_utilises: sessionStats.hintsUsed,
-          detail_par_exo: sessionStats.history.slice(-15)
+          elo_estime: avgElo,
+          exercices_termines: activeStats.exosDone,
+          reussis: activeStats.exosSolved,
+          sans_faute: activeStats.exosSansErreur,
+          abandons_totaux: activeStats.abandons,
+          echecs_total: activeStats.totalFailsAll,
+          indices_utilises: activeStats.hintsUsed,
+          detail_par_exo: activeStats.history.slice(-15)
         },
-        erreurs: sessionStats.erreurs.slice(-15)
+        erreurs: activeStats.erreurs.slice(-15)
       })
     });
     const json = await res.json();
@@ -801,7 +860,11 @@ async function askGeminiCoach() {
 
 function renderStats(sessions) {
   document.getElementById("stat-sessions").textContent = sessions.length;
-  if (!sessions.length) return;
+  if (!sessions.length) {
+    document.getElementById("stat-precision").textContent = "-";
+    document.getElementById("stat-note").textContent = "-";
+    return;
+  }
 
   const avgPrec = Math.round(sessions.reduce((s, r) => s + Number(r.Precision_Pct || 0), 0) / sessions.length);
   const avgNote = (sessions.reduce((s, r) => s + Number(r.Note_20 || 0), 0) / sessions.length).toFixed(1);
@@ -818,7 +881,7 @@ function renderStats(sessions) {
     data: {
       labels,
       datasets: [{
-        label: "Précision (%)",
+        label: "Précision sans faute (%)",
         data: values,
         borderColor: "#10b981",
         backgroundColor: "rgba(16, 185, 129, 0.15)",
@@ -832,13 +895,20 @@ function renderStats(sessions) {
 
 function renderThemeBreakdown(exos) {
   const container = document.getElementById("theme-breakdown");
-  if (!exos.length) return;
+  if (!exos.length) {
+    container.textContent = "Aucune donnée pour le moment.";
+    return;
+  }
   const map = {};
   exos.forEach(e => {
     const t = e.Theme || "Autre";
     if (!map[t]) map[t] = { ok: 0, total: 0 };
     map[t].total++;
-    if (e.Reussi === "OUI") map[t].ok++;
+    const isPerfect =
+      e.Reussi === "OUI" &&
+      Number(e.Nb_Echecs || 0) === 0 &&
+      Number(e.Nb_Indices || 0) === 0;
+    if (isPerfect) map[t].ok++;
   });
 
   container.innerHTML = Object.entries(map).map(([theme, s]) => {
@@ -854,8 +924,11 @@ function renderThemeBreakdown(exos) {
 
 function renderBilans(bilans) {
   const list = document.getElementById("bilans-list");
-  if (!bilans.length) return;
-  list.innerHTML = bilans.reverse().map(b => `
+  if (!bilans.length) {
+    list.textContent = "Aucun bilan pour le moment.";
+    return;
+  }
+  list.innerHTML = [...bilans].reverse().map(b => `
     <div class="bilan-item">
       <strong>Note : ${b.Note_20}/20</strong> — ${b.Defaut_Principal}<br>
       <span style="color:#94a3b8">${b.Plan_Action}</span>
