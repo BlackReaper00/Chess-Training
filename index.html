@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chess Training — Programme Progressif</title>
   <link rel="icon" type="image/png" href="icon.png?v=2" />
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=8" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 </head>
@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="brand">
       <img src="icon.png" alt="Logo Chess Training" class="brand-icon" />
-      Chess Training <span class="badge">V3 Pro</span>
+      Chess Training <span class="badge">V3.1</span>
     </div>
     <nav class="nav-tabs">
       <button class="tab-btn active" data-tab="train">Entraînement</button>
@@ -36,7 +36,7 @@
         <div class="level-top-row">
           <div>
             <span id="level-badge-title" class="level-main-title">Palier 1 — Très Facile</span>
-            <span id="level-elo-range" class="level-elo-sub">(400–749 Elo • Cible 15s)</span>
+            <span id="level-elo-range" class="level-elo-sub">(400–749 Elo • Temps cible 15s)</span>
           </div>
           <div id="level-pills" class="level-pills"></div>
         </div>
@@ -69,17 +69,20 @@
       <div class="train-layout">
         <div class="board-card">
           <div class="board-wrapper">
-            <div class="eval-bar-container" title="Évaluation Stockfish (haut = Noirs, bas = Blancs)">
+            <div id="eval-bar" class="eval-bar-container masked" title="Barre Stockfish (masquée pendant la réflexion)">
               <div id="eval-fill" class="eval-fill" style="height: 50%;"></div>
-              <span id="eval-text" class="eval-text">0.0</span>
+              <span id="eval-text" class="eval-text">?</span>
             </div>
             <div id="board" class="chessboard"></div>
           </div>
 
           <div class="board-footer">
             <span id="turn-indicator">Trait aux Blancs</span>
-            <span id="sf-bestmove" class="sf-readout">Analyse Stockfish en attente...</span>
-            <span id="timer">00:00</span>
+            <span id="sf-bestmove" class="sf-readout">Stockfish en veille (anti-spoiler)</span>
+            <div class="footer-right">
+              <button id="btn-eval-toggle" class="eval-toggle-btn" title="Afficher/masquer l'évaluation pendant la recherche">👁️ Eval masquée</button>
+              <span id="timer">00:00</span>
+            </div>
           </div>
         </div>
 
@@ -187,6 +190,6 @@
     </section>
   </main>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
