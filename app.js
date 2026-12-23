@@ -1,6 +1,68 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbxaWQAbh3UP-46CUjFeqa-9LkwShBx40kVvR7WL_S3Wt6ab62PSkB32ZBs_8rtLCOmG/exec";
 
-const PIECE_GLYPHS = { p: "♟", r: "♜", n: "♞", b: "♝", q: "♛", k: "♚" };
+// --- PIÈCES VECTORIELLES STAUNTON SVG ---
+function buildPieceSvg(type, color) {
+  const isWhite = color === "w";
+  const fill = isWhite ? "#ffffff" : "#1f2937";
+  const stroke = isWhite ? "#111827" : "#0f172a";
+  const inner = isWhite ? "#111827" : "#e2e8f0";
+
+  let shapes = "";
+  if (type === "p") {
+    shapes = `<path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/>`;
+  } else if (type === "r") {
+    shapes = `
+      <g fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/>
+        <path d="M34 14l-3 3H14l-3-3"/>
+        <path d="M31 17v12.5H14V17"/>
+        <path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/>
+        <path d="M11 14h23"/>
+      </g>
+      ${!isWhite ? `<path d="M14 17h17M14 29.5h17M12 32h21" stroke="${inner}" stroke-width="1.1" fill="none"/>` : ""}`;
+  } else if (type === "n") {
+    shapes = `
+      <g fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/>
+        <path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3"/>
+        <circle cx="15" cy="15.5" r="1.2" fill="${inner}" stroke="none"/>
+        <path d="M9.5 25.5l.6.8" stroke="${inner}" stroke-width="1.4"/>
+      </g>`;
+  } else if (type === "b") {
+    shapes = `
+      <g fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.94 3-2 3-2z"/>
+        <path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/>
+        <circle cx="22.5" cy="8" r="2.5"/>
+        <path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5" stroke="${inner}" fill="none"/>
+      </g>`;
+  } else if (type === "q") {
+    shapes = `
+      <g fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="6" cy="12" r="2.6"/><circle cx="14" cy="9" r="2.6"/><circle cx="22.5" cy="8" r="2.6"/>
+        <circle cx="31" cy="9" r="2.6"/><circle cx="39" cy="12" r="2.6"/>
+        <path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/>
+        <path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/>
+        <path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" stroke="${inner}" fill="none"/>
+      </g>`;
+  } else if (type === "k") {
+    shapes = `
+      <g fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22.5 11.63V6M20 8h5"/>
+        <path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/>
+        <path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/>
+        <path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke="${inner}" fill="none"/>
+      </g>`;
+  }
+  return `<svg viewBox="0 0 45 45">${shapes}</svg>`;
+}
+
+const PIECE_SVGS = {};
+["w", "b"].forEach(c => {
+  ["p", "r", "n", "b", "q", "k"].forEach(t => {
+    PIECE_SVGS[c + t] = buildPieceSvg(t, c);
+  });
+});
 
 const LEVELS_CONFIG = [
   { lvl: 1, name: "Très Facile",    eloRange: "400–749",   targetSec: 15, minExos: 30, minAvg: 15.0, minPerfectPct: 70, allowHint: true },
@@ -29,6 +91,42 @@ let PUZZLES = [];
 let exoHistory = [];
 let selectedLevel = 1;
 let maxUnlockedLevel = 1;
+let currentTacticalElo = 600;
+let chartMode = "elo"; // "elo" | "notes"
+let cachedSessions = [];
+
+// --- ELO TACTIQUE DYNAMIQUE ---
+function computeEloProgression(historyRows) {
+  let elo = 600;
+  const curve = [{ label: "Départ", elo: 600 }];
+
+  historyRows.forEach((row, idx) => {
+    const puzzleElo = Number(row.Elo_Exo) || 600;
+    const note = Number(row.Note_Exo) || 0;
+    const reussi = row.Reussi === "OUI";
+
+    let score = 0;
+    if (reussi) {
+      if (note >= 18) score = 1.0;
+      else if (note >= 14) score = 0.7;
+      else score = 0.35;
+    }
+
+    const expected = 1 / (1 + Math.pow(10, (puzzleElo - elo) / 400));
+    const kFactor = 36;
+    elo = Math.max(300, Math.min(2800, Math.round(elo + kFactor * (score - expected))));
+    curve.push({ label: `#${idx + 1}`, elo });
+  });
+
+  return { currentElo: elo, curve };
+}
+
+function updateEloUI() {
+  const res = computeEloProgression(exoHistory);
+  currentTacticalElo = res.currentElo;
+  document.getElementById("elo-pill-header").textContent = `🏆 Elo ${currentTacticalElo}`;
+  document.getElementById("stat-elo").textContent = currentTacticalElo;
+}
 
 // --- BRUITAGES WEB AUDIO ---
 let soundEnabled = true;
@@ -101,7 +199,7 @@ function playSound(type) {
   }
 }
 
-// --- ÉTAT DU JEU & SESSION ---
+// --- ÉTAT DU JEU, DRAG & DROP & FLÈCHES ---
 let game = null;
 let currentPuzzle = null;
 let currentMoveIndex = 1;
@@ -118,6 +216,12 @@ let isOpponentThinking = false;
 let currentFails = 0;
 let currentHintUsed = false;
 let chartInstance = null;
+
+// Drag & Drop + Flèches clic droit
+let dragState = null;
+let rightDragStart = null;
+let userHighlights = new Map(); // sqName -> "green" | "red"
+let userArrows = [];          // { from, to, color }
 
 // Stockfish anti-spoiler & réfutation
 let forceShowEval = false;
@@ -156,7 +260,6 @@ function createEmptySessionStats() {
 
 let sessionStats = createEmptySessionStats();
 
-// --- NOTE COMPOSITE MULTI-CRITÈRES (/20) ---
 function computeExoNote(reussi, fails, hintUsed, elapsedSec, lvl) {
   if (!reussi) return 0;
   const cfg = LEVELS_CONFIG.find(c => c.lvl === lvl) || LEVELS_CONFIG[0];
@@ -164,13 +267,9 @@ function computeExoNote(reussi, fails, hintUsed, elapsedSec, lvl) {
   note -= fails * 4;
   if (hintUsed) note -= 6;
 
-  if (elapsedSec > cfg.targetSec * 4) {
-    note -= 4;
-  } else if (elapsedSec > cfg.targetSec * 2) {
-    note -= 2;
-  } else if (elapsedSec <= cfg.targetSec && fails === 0 && !hintUsed) {
-    note += 1;
-  }
+  if (elapsedSec > cfg.targetSec * 4) note -= 4;
+  else if (elapsedSec > cfg.targetSec * 2) note -= 2;
+  else if (elapsedSec <= cfg.targetSec && fails === 0 && !hintUsed) note += 1;
 
   return Math.max(0, Math.min(20, Math.round(note * 10) / 10));
 }
@@ -219,9 +318,7 @@ function startTimer() {
 }
 
 function pauseTimer() {
-  if (timerRunning && timerLastTick) {
-    puzzleElapsedMs += Date.now() - timerLastTick;
-  }
+  if (timerRunning && timerLastTick) puzzleElapsedMs += Date.now() - timerLastTick;
   timerRunning = false;
   timerLastTick = null;
   clearInterval(timerInterval);
@@ -366,10 +463,11 @@ function analyzePosition(fen, forRefutation = false) {
   stockfish.postMessage(forRefutation ? "go depth 8" : "go depth 12");
 }
 
-// --- CHARGEMENT PUZZLES & INITIALISATION ---
+// --- INITIALISATION ---
 document.addEventListener("DOMContentLoaded", async () => {
   setupTabs();
   initStockfish();
+  setupBoardPointerListeners();
 
   document.getElementById("btn-sound").addEventListener("click", () => {
     soundEnabled = !soundEnabled;
@@ -384,7 +482,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     syncEvalBarVisibility();
   });
 
-  document.getElementById("theme-select").addEventListener("change", () => loadNextPuzzle(false));
+  document.getElementById("theme-select").addEventListener("change", () => loadNextPuzzle());
   document.getElementById("btn-timer-toggle").addEventListener("click", toggleTimer);
   document.getElementById("btn-next").addEventListener("click", handleNextOrAbandonClick);
   document.getElementById("btn-hint").addEventListener("click", showHint);
@@ -392,15 +490,28 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btn-refresh-stats").addEventListener("click", fetchSheetData);
   document.getElementById("btn-ask-gemini").addEventListener("click", askGeminiCoach);
 
+  document.getElementById("btn-chart-elo").addEventListener("click", () => switchChartMode("elo"));
+  document.getElementById("btn-chart-notes").addEventListener("click", () => switchChartMode("notes"));
+
   loadLocalHistoryCache();
+  updateEloUI();
   await loadPuzzlesFile();
   recomputeUnlockedLevels(false);
   selectedLevel = maxUnlockedLevel;
   populateThemesForLevel(selectedLevel);
   renderLevelPanel();
-  loadNextPuzzle(false);
+  loadNextPuzzle();
   fetchSheetData();
 });
+
+function switchChartMode(mode) {
+  chartMode = mode;
+  document.getElementById("btn-chart-elo").className = `btn small-btn ${mode === "elo" ? "primary" : "secondary"}`;
+  document.getElementById("btn-chart-notes").className = `btn small-btn ${mode === "notes" ? "primary" : "secondary"}`;
+  document.getElementById("chart-title").textContent =
+    mode === "elo" ? "Courbe d'évolution (Elo Tactique)" : "Courbe par session (Note /20 & Précision %)";
+  renderChart();
+}
 
 async function loadPuzzlesFile() {
   const pill = document.getElementById("puzzles-status");
@@ -426,6 +537,7 @@ function setupTabs() {
       document.querySelectorAll(".tab-btn, .tab-panel").forEach(el => el.classList.remove("active"));
       btn.classList.add("active");
       document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "stats") renderChart();
     });
   });
 }
@@ -520,7 +632,7 @@ function renderLevelPanel() {
         document.getElementById("level-unlock-msg").classList.add("hidden");
         populateThemesForLevel(selectedLevel);
         renderLevelPanel();
-        loadNextPuzzle(false);
+        loadNextPuzzle();
       }
     });
   });
@@ -543,9 +655,7 @@ function renderLevelPanel() {
 function getMistakePuzzleIdsForLevel(lvl) {
   const lastResultById = {};
   exoHistory.forEach(e => {
-    if (Number(e.Niveau || 1) === lvl) {
-      lastResultById[e.Id_Exo] = e;
-    }
+    if (Number(e.Niveau || 1) === lvl) lastResultById[e.Id_Exo] = e;
   });
   return new Set(
     Object.values(lastResultById)
@@ -572,7 +682,7 @@ function populateThemesForLevel(lvl) {
   }
 }
 
-// --- SÉLECTION INTELLIGENTE (RÉPÉTITION ESPACÉE + MODE ERREURS) ---
+// --- SÉLECTION INTELLIGENTE ---
 function pickSmartPuzzle() {
   const select = document.getElementById("theme-select");
   const theme = select.value;
@@ -585,7 +695,6 @@ function pickSmartPuzzle() {
       const cands = errPool.length > 1 && currentPuzzle ? errPool.filter(p => p.id !== currentPuzzle.id) : errPool;
       return cands[Math.floor(Math.random() * cands.length)];
     }
-    // Plus aucune erreur sur ce palier : retour propre à Mixte
     select.value = "Mixte";
   }
 
@@ -621,10 +730,14 @@ function clearSolutionAnimation() {
   solutionAnimTimeouts = [];
 }
 
-// --- CHARGEMENT D'UN PUZZLE MULTI-COUPS ---
+// --- CHARGEMENT D'UN PUZZLE ---
 function loadNextPuzzle() {
   clearSolutionAnimation();
   pendingRefutation = null;
+  userHighlights.clear();
+  userArrows = [];
+  dragState = null;
+
   currentPuzzle = pickSmartPuzzle();
   game = new Chess(currentPuzzle.fen);
   selectedSq = null;
@@ -666,8 +779,8 @@ function loadNextPuzzle() {
       : `Trouve le meilleur coup`;
   document.getElementById("exo-desc").textContent =
     playerColor === "w"
-      ? "Tu joues les Blancs. Calcule bien avant de cliquer !"
-      : "Tu joues les Noirs (échiquier retourné). Calcule bien avant de cliquer !";
+      ? "Tu joues les Blancs. Glisse/clique ta pièce (clic droit = flèches)."
+      : "Tu joues les Noirs (échiquier retourné). Glisse/clique ta pièce (clic droit = flèches).";
 
   const hintBtn = document.getElementById("btn-hint");
   if (!lvlCfg.allowHint) {
@@ -693,11 +806,8 @@ function loadNextPuzzle() {
 
 function handleNextOrAbandonClick() {
   if (!currentPuzzle) return;
-  if (solvedCurrent || showingSolution) {
-    loadNextPuzzle();
-  } else {
-    triggerAbandonWithSolution();
-  }
+  if (solvedCurrent || showingSolution) loadNextPuzzle();
+  else triggerAbandonWithSolution();
 }
 
 function updateCurrentAttemptsBadge() {
@@ -706,6 +816,52 @@ function updateCurrentAttemptsBadge() {
   if (currentHintUsed) parts.push("💡 Indice");
   badge.textContent = parts.join(" • ");
   badge.classList.toggle("has-fails", currentFails > 0);
+}
+
+// --- RENDU DES FLÈCHES SVG (CLIC DROIT) ---
+function sqToSvgCenter(sq) {
+  const fileIdx = "abcdefgh".indexOf(sq[0]);
+  const rankNum = Number(sq[1]);
+  const col = boardOrientation === "w" ? fileIdx : 7 - fileIdx;
+  const row = boardOrientation === "w" ? 8 - rankNum : rankNum - 1;
+  return { x: col * 100 + 50, y: row * 100 + 50 };
+}
+
+function renderArrowsOverlay() {
+  const svg = document.getElementById("arrow-overlay");
+  if (!svg) return;
+
+  const defs = `
+    <defs>
+      <marker id="arrowhead-green" markerWidth="4" markerHeight="4" refX="2.4" refY="2" orient="auto">
+        <polygon points="0 0, 4 2, 0 4" fill="rgba(16, 185, 129, 0.85)" />
+      </marker>
+      <marker id="arrowhead-red" markerWidth="4" markerHeight="4" refX="2.4" refY="2" orient="auto">
+        <polygon points="0 0, 4 2, 0 4" fill="rgba(239, 68, 68, 0.85)" />
+      </marker>
+    </defs>
+  `;
+
+  const lines = userArrows.map(a => {
+    const p1 = sqToSvgCenter(a.from);
+    const p2 = sqToSvgCenter(a.to);
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    // Raccourcir légèrement début et fin pour un rendu net
+    const x1 = p1.x + ux * 16;
+    const y1 = p1.y + uy * 16;
+    const x2 = p2.x - ux * 20;
+    const y2 = p2.y - uy * 20;
+    const strokeColor = a.color === "red" ? "rgba(239, 68, 68, 0.85)" : "rgba(16, 185, 129, 0.85)";
+    const markerId = a.color === "red" ? "arrowhead-red" : "arrowhead-green";
+
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${strokeColor}" stroke-width="14" stroke-linecap="round" marker-end="url(#${markerId})" />`;
+  }).join("");
+
+  svg.innerHTML = defs + lines;
 }
 
 // --- AFFICHAGE DE L'ÉCHIQUIER ---
@@ -741,6 +897,9 @@ function renderBoard(animateFrom = null, animateTo = null, highlightStep = false
       if (lastMove && (sqName === lastMove.from || sqName === lastMove.to)) {
         sq.classList.add(highlightStep ? "solution-step" : "last-move");
       }
+      if (userHighlights.has(sqName)) {
+        sq.classList.add(userHighlights.get(sqName) === "red" ? "user-hl-red" : "user-hl-green");
+      }
       if (selectedSq === sqName) sq.classList.add("selected");
 
       const legalMatch = legalMovesForSelected.find(m => m.to === sqName);
@@ -751,8 +910,8 @@ function renderBoard(animateFrom = null, animateTo = null, highlightStep = false
       const piece = game.get(sqName);
       if (piece) {
         const span = document.createElement("span");
-        span.className = `piece ${piece.color === "w" ? "white" : "black"}`;
-        span.textContent = PIECE_GLYPHS[piece.type];
+        span.className = "piece";
+        span.innerHTML = PIECE_SVGS[piece.color + piece.type];
         sq.appendChild(span);
 
         if (animateTo === sqName && (dx !== 0 || dy !== 0)) {
@@ -780,24 +939,150 @@ function renderBoard(animateFrom = null, animateTo = null, highlightStep = false
         sq.appendChild(cr);
       }
 
-      sq.addEventListener("click", () => handleSquareClick(sqName));
       board.appendChild(sq);
     }
   }
+  renderArrowsOverlay();
+}
+
+// --- GESTION POINTER EVENTS (DRAG & DROP + CLIC-CLIC + FLÈCHES CLIC DROIT) ---
+function getSquareAtPoint(clientX, clientY) {
+  const els = document.elementsFromPoint(clientX, clientY);
+  for (const el of els) {
+    if (el.classList && el.classList.contains("square") && el.dataset.sq) {
+      return el.dataset.sq;
+    }
+  }
+  return null;
+}
+
+function setupBoardPointerListeners() {
+  const board = document.getElementById("board");
+  board.addEventListener("contextmenu", e => e.preventDefault());
+
+  board.addEventListener("pointerdown", (e) => {
+    const sqName = getSquareAtPoint(e.clientX, e.clientY);
+    if (!sqName) return;
+
+    if (e.button === 2) {
+      rightDragStart = sqName;
+      return;
+    }
+    if (e.button !== 0) return;
+
+    // Clic gauche efface les flèches/surlignages dessinés
+    if (userArrows.length || userHighlights.size) {
+      userArrows = [];
+      userHighlights.clear();
+      renderBoard();
+    }
+
+    if (solvedCurrent || showingSolution || isAnimatingUndo || isOpponentThinking) return;
+    if (game.turn() !== playerColor) return;
+    if (!timerRunning) startTimer();
+
+    const piece = game.get(sqName);
+    // Si on clique sur sa propre pièce (et qu'elle n'est pas déjà une cible, impossible ici car même couleur), préparer un potentiel Drag
+    if (piece && piece.color === playerColor) {
+      dragState = {
+        fromSq: sqName,
+        piece,
+        startX: e.clientX,
+        startY: e.clientY,
+        active: false,
+        ghostEl: null
+      };
+    } else {
+      dragState = {
+        fromSq: null,
+        clickedTargetSq: sqName,
+        startX: e.clientX,
+        startY: e.clientY,
+        active: false,
+        ghostEl: null
+      };
+    }
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!dragState || !dragState.fromSq) return;
+
+    if (!dragState.active && Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 6) {
+      dragState.active = true;
+      selectedSq = dragState.fromSq;
+      legalMovesForSelected = game.moves({ square: dragState.fromSq, verbose: true });
+      renderBoard();
+
+      const originSqEl = board.querySelector(`[data-sq="${dragState.fromSq}"]`);
+      const sqRect = originSqEl ? originSqEl.getBoundingClientRect() : { width: 64, height: 64 };
+      const originPiece = originSqEl ? originSqEl.querySelector(".piece") : null;
+      if (originPiece) originPiece.classList.add("dragging-origin");
+
+      const ghost = document.createElement("div");
+      ghost.className = "drag-ghost";
+      ghost.style.width = `${sqRect.width * 0.88}px`;
+      ghost.style.height = `${sqRect.height * 0.88}px`;
+      ghost.innerHTML = PIECE_SVGS[dragState.piece.color + dragState.piece.type];
+      document.body.appendChild(ghost);
+      dragState.ghostEl = ghost;
+    }
+
+    if (dragState.active && dragState.ghostEl) {
+      dragState.ghostEl.style.left = `${e.clientX}px`;
+      dragState.ghostEl.style.top = `${e.clientY}px`;
+    }
+  });
+
+  window.addEventListener("pointerup", (e) => {
+    if (e.button === 2 && rightDragStart) {
+      const endSq = getSquareAtPoint(e.clientX, e.clientY);
+      const color = e.shiftKey ? "red" : "green";
+      if (endSq === rightDragStart) {
+        if (userHighlights.get(endSq) === color) userHighlights.delete(endSq);
+        else userHighlights.set(endSq, color);
+      } else if (endSq) {
+        const idx = userArrows.findIndex(a => a.from === rightDragStart && a.to === endSq);
+        if (idx >= 0) userArrows.splice(idx, 1);
+        else userArrows.push({ from: rightDragStart, to: endSq, color });
+      }
+      rightDragStart = null;
+      renderBoard();
+      return;
+    }
+
+    if (e.button !== 0 || !dragState) return;
+    const ds = dragState;
+    dragState = null;
+
+    if (ds.ghostEl) ds.ghostEl.remove();
+
+    if (ds.active && ds.fromSq) {
+      const toSq = getSquareAtPoint(e.clientX, e.clientY);
+      const isLegal = toSq && legalMovesForSelected.some(m => m.to === toSq);
+      if (isLegal) {
+        executePlayerMove(ds.fromSq, toSq, true);
+      } else {
+        renderBoard();
+      }
+      return;
+    }
+
+    // Clic simple (< 6px) -> comportement clic-clic classique
+    const sqClicked = ds.fromSq || ds.clickedTargetSq;
+    if (sqClicked) handleSquareClick(sqClicked);
+  });
 }
 
 function handleSquareClick(sqName) {
   if (solvedCurrent || showingSolution || isAnimatingUndo || isOpponentThinking) return;
   if (game.turn() !== playerColor) return;
 
-  if (!timerRunning) startTimer();
-
   const clickedPiece = game.get(sqName);
 
   if (selectedSq) {
     const legalMove = legalMovesForSelected.find(m => m.to === sqName);
     if (legalMove) {
-      executePlayerMove(selectedSq, sqName);
+      executePlayerMove(selectedSq, sqName, false);
       return;
     }
   }
@@ -823,7 +1108,7 @@ function handleSquareClick(sqName) {
   }
 }
 
-function executePlayerMove(fromSq, toSq) {
+function executePlayerMove(fromSq, toSq, fromDrag = false) {
   const expectedUci = currentPuzzle.moves[currentMoveIndex];
   const expectedPromo = expectedUci && expectedUci.length === 5 ? expectedUci[4] : "q";
   const move = game.move({ from: fromSq, to: toSq, promotion: expectedPromo });
@@ -839,7 +1124,8 @@ function executePlayerMove(fromSq, toSq) {
   const isCorrect = isCheckmate || playedUci === expectedUci;
   const fb = document.getElementById("feedback");
 
-  renderBoard(fromSq, toSq);
+  if (fromDrag) renderBoard();
+  else renderBoard(fromSq, toSq);
 
   if (isCorrect) {
     pendingRefutation = null;
@@ -920,6 +1206,7 @@ function finishPuzzleSuccess(lastPlayerMove, toSq) {
 
   const elapsed = getElapsedSec();
   const noteExo = computeExoNote(true, currentFails, currentHintUsed, elapsed, currentPuzzle.lvl);
+  const eloBefore = currentTacticalElo;
 
   sessionStats.exosDone++;
   sessionStats.exosSolved++;
@@ -952,6 +1239,10 @@ function finishPuzzleSuccess(lastPlayerMove, toSq) {
     Meilleur_Coup: solutionStr
   });
   saveLocalHistoryCache();
+  updateEloUI();
+
+  const eloDelta = currentTacticalElo - eloBefore;
+  const deltaStr = eloDelta >= 0 ? `+${eloDelta} Elo` : `${eloDelta} Elo`;
 
   sessionStats.history.push({
     id: currentPuzzle.id,
@@ -969,8 +1260,8 @@ function finishPuzzleSuccess(lastPlayerMove, toSq) {
 
   const fb = document.getElementById("feedback");
   fb.className = "feedback ok";
-  fb.innerHTML = `<strong>✅ Bravo (${lastPlayerMove.san}) ! Note de l'exo : ${noteExo} / 20</strong><br><em>${currentFails} échec • ${elapsed}s • Elo ${currentPuzzle.elo}</em>`;
-  document.getElementById("sf-bestmove").textContent = `Eval finale : ${latestEvalLabel} • Validé (${solutionStr})`;
+  fb.innerHTML = `<strong>✅ Bravo (${lastPlayerMove.san}) ! Note : ${noteExo} / 20 (${deltaStr})</strong><br><em>${currentFails} échec • ${elapsed}s • Puzzle Elo ${currentPuzzle.elo}</em>`;
+  document.getElementById("sf-bestmove").textContent = `Eval : ${latestEvalLabel} • Validé (${solutionStr})`;
 
   const nextBtn = document.getElementById("btn-next");
   nextBtn.textContent = "Suivant ➔";
@@ -992,6 +1283,7 @@ function triggerAbandonWithSolution() {
   const elapsed = getElapsedSec();
   pauseTimer();
   syncEvalBarVisibility();
+  const eloBefore = currentTacticalElo;
 
   sessionStats.exosDone++;
   sessionStats.abandons++;
@@ -1018,6 +1310,10 @@ function triggerAbandonWithSolution() {
     Meilleur_Coup: fullSolutionStr
   });
   saveLocalHistoryCache();
+  updateEloUI();
+
+  const eloDelta = currentTacticalElo - eloBefore;
+  const deltaStr = eloDelta >= 0 ? `+${eloDelta} Elo` : `${eloDelta} Elo`;
 
   sessionStats.erreurs.push({
     id_exo: currentPuzzle.id,
@@ -1044,10 +1340,9 @@ function triggerAbandonWithSolution() {
 
   const fb = document.getElementById("feedback");
   fb.className = "feedback err";
-  fb.innerHTML = `<strong>⏭️ Abandon (0 / 20) — Solution animée :</strong> <span id="sol-san-seq">...</span>`;
+  fb.innerHTML = `<strong>⏭️ Abandon (0 / 20 • ${deltaStr}) — Solution :</strong> <span id="sol-san-seq">...</span>`;
   document.getElementById("sf-bestmove").textContent = `Solution en cours d'animation...`;
 
-  // Jouer visuellement la combinaison étape par étape
   const playedSans = [];
   solutionMoves.forEach((uci, idx) => {
     const tid = setTimeout(() => {
@@ -1120,7 +1415,7 @@ function updateScoreUI() {
       ? (activeStats.notes.reduce((a, b) => a + b, 0) / activeStats.notes.length).toFixed(1)
       : "-";
     recap.innerHTML = `
-      <strong>Palier ${selectedLevel} • Moyenne ${recapNote}/20 :</strong> ${activeStats.exosSolved}/${activeStats.exosDone} réussis (${activeStats.exosSansErreur} sans faute) •
+      <strong>Palier ${selectedLevel} • Elo ${currentTacticalElo} • Moyenne ${recapNote}/20 :</strong> ${activeStats.exosSolved}/${activeStats.exosDone} réussis (${activeStats.exosSansErreur} sans faute) •
       <strong>${activeStats.totalFailsAll}</strong> échec(s) •
       <strong>${activeStats.abandons}</strong> abandon(s) •
       <strong>${activeStats.hintsUsed}</strong> indice(s).
@@ -1141,11 +1436,13 @@ async function fetchSheetData() {
       if (Array.isArray(data.derniers_exos) && (data.derniers_exos.length > 0 || sessionStats.exosDone === 0)) {
         exoHistory = data.derniers_exos;
         saveLocalHistoryCache();
+        updateEloUI();
         populateThemesForLevel(selectedLevel);
         recomputeUnlockedLevels(false);
         renderLevelPanel();
       }
-      renderStats(data.sessions || []);
+      cachedSessions = data.sessions || [];
+      renderStats(cachedSessions);
       renderLevelBreakdown();
       renderThemeBreakdown(exoHistory);
       renderBilans(data.bilans || []);
@@ -1153,6 +1450,8 @@ async function fetchSheetData() {
   } catch {
     pill.textContent = "Erreur connexion";
     pill.className = "status-pill err";
+    updateEloUI();
+    renderChart();
     renderLevelBreakdown();
     renderThemeBreakdown(exoHistory);
   }
@@ -1238,11 +1537,7 @@ async function askGeminiCoach() {
   }
 
   box.classList.remove("hidden");
-  box.innerHTML = "⏳ Gemini analyse ta séance (palier, notes, échecs, indices, temps)...";
-
-  const avgElo = activeStats.elos.length
-    ? Math.round(activeStats.elos.reduce((a, b) => a + b, 0) / activeStats.elos.length)
-    : 600;
+  box.innerHTML = "⏳ Gemini analyse ta séance (palier, Elo, notes, échecs, indices, temps)...";
 
   try {
     const res = await fetch(API_URL, {
@@ -1251,7 +1546,7 @@ async function askGeminiCoach() {
         action: "analyze_gemini",
         stats: {
           niveau: selectedLevel,
-          elo_estime: avgElo,
+          elo_estime: currentTacticalElo,
           exercices_termines: activeStats.exosDone,
           reussis: activeStats.exosSolved,
           sans_faute: activeStats.exosSansErreur,
@@ -1286,45 +1581,69 @@ function renderStats(sessions) {
   if (!sessions.length) {
     document.getElementById("stat-precision").textContent = "-";
     document.getElementById("stat-note").textContent = "-";
-    return;
+  } else {
+    const avgPrec = Math.round(sessions.reduce((s, r) => s + Number(r.Precision_Pct || 0), 0) / sessions.length);
+    const avgNote = (sessions.reduce((s, r) => s + Number(r.Note_20 || 0), 0) / sessions.length).toFixed(1);
+    document.getElementById("stat-precision").textContent = avgPrec + " %";
+    document.getElementById("stat-note").textContent = avgNote + " / 20";
   }
+  renderChart();
+}
 
-  const avgPrec = Math.round(sessions.reduce((s, r) => s + Number(r.Precision_Pct || 0), 0) / sessions.length);
-  const avgNote = (sessions.reduce((s, r) => s + Number(r.Note_20 || 0), 0) / sessions.length).toFixed(1);
-  document.getElementById("stat-precision").textContent = avgPrec + " %";
-  document.getElementById("stat-note").textContent = avgNote + " / 20";
-
-  const labels = sessions.map((s, i) => `S${i + 1} (N${s.Niveau || 1})`);
-  const notesPct = sessions.map(s => Math.round((Number(s.Note_20 || 0) / 20) * 100));
-  const precisions = sessions.map(s => Number(s.Precision_Pct || 0));
-
+function renderChart() {
   const ctx = document.getElementById("progressChart").getContext("2d");
   if (chartInstance) chartInstance.destroy();
-  chartInstance = new Chart(ctx, {
-    type: "line",
-    data: {
-      labels,
-      datasets: [
-        {
-          label: "Note (/20 en %)",
-          data: notesPct,
+
+  if (chartMode === "elo") {
+    const { curve } = computeEloProgression(exoHistory);
+    const sliced = curve.slice(-60);
+    chartInstance = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: sliced.map(p => p.label),
+        datasets: [{
+          label: "Elo Tactique",
+          data: sliced.map(p => p.elo),
           borderColor: "#3b82f6",
-          backgroundColor: "rgba(59, 130, 246, 0.12)",
+          backgroundColor: "rgba(59, 130, 246, 0.14)",
           fill: true,
-          tension: 0.3
-        },
-        {
-          label: "Précision sans faute (%)",
-          data: precisions,
-          borderColor: "#10b981",
-          backgroundColor: "rgba(16, 185, 129, 0.10)",
-          fill: false,
-          tension: 0.3
-        }
-      ]
-    },
-    options: { scales: { y: { min: 0, max: 100 } } }
-  });
+          tension: 0.25
+        }]
+      },
+      options: {
+        scales: { y: { beginAtZero: false } }
+      }
+    });
+  } else {
+    const labels = cachedSessions.map((s, i) => `S${i + 1} (N${s.Niveau || 1})`);
+    const notesPct = cachedSessions.map(s => Math.round((Number(s.Note_20 || 0) / 20) * 100));
+    const precisions = cachedSessions.map(s => Number(s.Precision_Pct || 0));
+    chartInstance = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Note (/20 en %)",
+            data: notesPct,
+            borderColor: "#3b82f6",
+            backgroundColor: "rgba(59, 130, 246, 0.12)",
+            fill: true,
+            tension: 0.3
+          },
+          {
+            label: "Précision sans faute (%)",
+            data: precisions,
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16, 185, 129, 0.10)",
+            fill: false,
+            tension: 0.3
+          }
+        ]
+      },
+      options: { scales: { y: { min: 0, max: 100 } } }
+    });
+  }
 }
 
 function renderLevelBreakdown() {
@@ -1383,7 +1702,7 @@ function renderBilans(bilans) {
   }
   list.innerHTML = [...bilans].reverse().map(b => `
     <div class="bilan-item">
-      <strong>Palier ${b.Niveau || 1} — Note : ${b.Note_20}/20</strong> — ${b.Defaut_Principal}<br>
+      <strong>Palier ${b.Niveau || 1} — Elo ${b.Elo_Estime || 600} — Note : ${b.Note_20}/20</strong> — ${b.Defaut_Principal}<br>
       <span style="color:#94a3b8">${b.Plan_Action}</span>
     </div>
   `).join("");
