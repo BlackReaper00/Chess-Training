@@ -2,92 +2,34 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxaWQAbh3UP-46CUjFeqa-9
 
 const PIECE_GLYPHS = { p: "♟", r: "♜", n: "♞", b: "♝", q: "♛", k: "♚" };
 
-const PUZZLES = [
+const LEVELS_CONFIG = [
+  { lvl: 1, name: "Très Facile",    eloRange: "400–749",   targetSec: 15, minExos: 30, minAvg: 15.0, minPerfectPct: 70, allowHint: true },
+  { lvl: 2, name: "Débutant",       eloRange: "750–999",   targetSec: 20, minExos: 30, minAvg: 15.0, minPerfectPct: 70, allowHint: true },
+  { lvl: 3, name: "Facile",         eloRange: "1000–1249", targetSec: 25, minExos: 30, minAvg: 15.0, minPerfectPct: 70, allowHint: true },
+  { lvl: 4, name: "Intermédiaire",  eloRange: "1250–1549", targetSec: 35, minExos: 30, minAvg: 16.0, minPerfectPct: 70, allowHint: true },
+  { lvl: 5, name: "Avancé",         eloRange: "1550–1849", targetSec: 45, minExos: 30, minAvg: 16.0, minPerfectPct: 70, allowHint: true },
+  { lvl: 6, name: "Expert",         eloRange: "1850–2149", targetSec: 60, minExos: 30, minAvg: 16.0, minPerfectPct: 75, allowHint: true },
+  { lvl: 7, name: "Maître",         eloRange: "2150+",     targetSec: 75, minExos: 30, minAvg: 16.5, minPerfectPct: 75, allowHint: false }
+];
+
+// Secours minimal uniquement si Puzzles.json ne répond pas
+const FALLBACK_PUZZLES = [
   {
-    id: "OUV-1", theme: "Ouvertures", elo: 500, title: "Prends le centre dès le 1er coup",
-    desc: "Ouvre le jeu en contrôlant le centre et en libérant ton Fou et ta Dame.",
-    fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-    from: "e2", to: "e4", hint: "Avance le pion devant ton Roi de deux cases.",
-    explanation: "e4 contrôle d5 et f5 et libère immédiatement le Fou f1 et la Dame."
+    id: "FALLBACK-1", lvl: 1, elo: 550, theme: "Pièce gratuite",
+    fen: "rnb1kbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 3",
+    moves: ["d8e7", "f3e5"]
   },
   {
-    id: "OUV-2", theme: "Ouvertures", elo: 550, title: "Développe une pièce légère",
-    desc: "Sors ton Cavalier vers le centre en attaquant le pion adverse e5.",
-    fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
-    from: "g1", to: "f3", hint: "Utilise le Cavalier côté Roi.",
-    explanation: "Cf3 développe une pièce et attaque le pion e5 en gagnant un temps."
-  },
-  {
-    id: "OUV-3", theme: "Ouvertures", elo: 600, title: "Mets ton Roi à l'abri",
-    desc: "Tes pièces légères sont sorties. Effectue le petit roque.",
-    fen: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
-    from: "e1", to: "g1", hint: "Déplace le Roi de deux cases vers la droite.",
-    explanation: "Le petit roque sécurise le Roi et active la Tour h1."
-  },
-  {
-    id: "FREE-1", theme: "Pièces gratuites", elo: 550, title: "Punir une Dame sortie trop tôt",
-    desc: "Les Noirs ont laissé leur Dame sans protection au centre. Capture-la !",
-    fen: "rnb1kbnr/pppp1ppp/8/4q3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 4",
-    from: "f3", to: "e5", hint: "Regarde ce que ton Cavalier f3 peut manger.",
-    explanation: "La Dame en e5 n'était pas défendue : tu gagnes la Dame gratuitement."
-  },
-  {
-    id: "FREE-2", theme: "Pièces gratuites", elo: 600, title: "Tour offerte en diagonale",
-    desc: "Une pièce noire au coin de l'échiquier n'est plus protégée.",
-    fen: "rnbqkbnr/pppppp1p/8/8/8/1P6/PBP1PPPP/RN1QKBNR w KQkq - 0 3",
-    from: "b2", to: "h8", hint: "Suis la grande diagonale de ton Fou b2.",
-    explanation: "Sans le pion g7, le Fou b2 traverse tout l'échiquier et prend la Tour h8."
-  },
-  {
-    id: "FREE-3", theme: "Pièces gratuites", elo: 600, title: "Fou non défendu au centre",
-    desc: "Repère la pièce noire posée gratuitement sur une case centrale.",
-    fen: "rnbqk1nr/pppp1ppp/8/4p3/4b3/2N5/PPPP1PPP/R1BQKBNR w KQkq - 0 4",
-    from: "c3", to: "e4", hint: "Ton Cavalier c3 contrôle la case e4.",
-    explanation: "Toujours vérifier ce que l'adversaire laisse en prise après son coup."
-  },
-  {
-    id: "MAT-1", theme: "Mat en 1", elo: 600, title: "Le Mat du Couloir",
-    desc: "Le Roi noir est coincé derrière ses propres pions. Termine la partie !",
+    id: "FALLBACK-2", lvl: 1, elo: 600, theme: "Mat en 1",
     fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
-    from: "d1", to: "d8", hint: "Monte ta Tour tout en haut de la colonne d.",
-    explanation: "Td8# est échec et mat : le Roi ne peut pas s'échapper à cause de ses pions."
-  },
-  {
-    id: "MAT-2", theme: "Mat en 1", elo: 650, title: "Le Baiser de la Mort",
-    desc: "Ta Dame et ton Fou visent la case faible f7. Finis la partie en 1 coup.",
-    fen: "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
-    from: "h5", to: "f7", hint: "La Dame capture le pion f7, protégée par le Fou c4.",
-    explanation: "Dxf7# : le Roi noir ne peut ni prendre la Dame ni fuir."
-  },
-  {
-    id: "MAT-3", theme: "Mat en 1", elo: 650, title: "Mat avec Dame et Roi",
-    desc: "Ton Roi coupe les cases de fuite. Donne le mat avec ta Dame.",
-    fen: "6k1/8/6K1/8/8/8/8/4Q3 w - - 0 1",
-    from: "e1", to: "e8", hint: "Amène la Dame sur la 8e rangée.",
-    explanation: "De8# coupe toute la 8e rangée pendant que ton Roi contrôle g7 et h7."
-  },
-  {
-    id: "FORK-1", theme: "Fourchettes", elo: 700, title: "Fourchette de Cavalier",
-    desc: "Attaque en même temps le Roi et la Tour adverse avec un seul coup.",
-    fen: "r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1",
-    from: "b5", to: "c7", hint: "Cherche la case où le Cavalier attaque e8 et a8.",
-    explanation: "Cc7+ fait échec au Roi et gagne la Tour a8 au coup suivant."
-  },
-  {
-    id: "FORK-2", theme: "Fourchettes", elo: 650, title: "Fourchette de Pion",
-    desc: "Un simple pion peut attaquer deux pièces mineures en même temps.",
-    fen: "4k3/8/8/2n1b3/8/3P4/8/4K3 w - - 0 1",
-    from: "d3", to: "d4", hint: "Avance le pion d3 d'une case.",
-    explanation: "d4 attaque simultanément le Cavalier c5 et le Fou e5."
-  },
-  {
-    id: "FORK-3", theme: "Fourchettes", elo: 750, title: "Double attaque de Dame",
-    desc: "Fais échec au Roi tout en attaquant la Tour h8 non protégée.",
-    fen: "4k2r/8/8/8/8/8/4Q3/4K3 w - - 0 1",
-    from: "e2", to: "e5", hint: "Monte ta Dame sur la colonne e pour aligner h8 en diagonale.",
-    explanation: "De5+ fait échec sur la colonne e et menace la Tour h8 en diagonale."
+    moves: ["a1a1", "d1d8"]
   }
 ];
+
+let PUZZLES = [];
+let exoHistory = []; // Historique global (Google Sheets + session en cours)
+let selectedLevel = 1;
+let maxUnlockedLevel = 1;
 
 // --- BRUITAGES WEB AUDIO ---
 let soundEnabled = true;
@@ -160,14 +102,18 @@ function playSound(type) {
   }
 }
 
-// --- ÉTAT DE LA SESSION & CHRONO ---
+// --- ÉTAT DU JEU & SESSION ---
 let game = null;
 let currentPuzzle = null;
+let currentMoveIndex = 1; // moves[0] = coup d'ouverture de l'adversaire
+let playerColor = "w";
+let boardOrientation = "w";
 let selectedSq = null;
 let legalMovesForSelected = [];
 let lastMove = null;
 let solvedCurrent = false;
 let isAnimatingUndo = false;
+let isOpponentThinking = false;
 let currentFails = 0;
 let currentHintUsed = false;
 let chartInstance = null;
@@ -187,10 +133,10 @@ function createEmptySessionStats() {
     exosSolved: 0,
     exosSansErreur: 0,
     abandons: 0,
-    totalFailsBeforeSuccess: 0,
     totalFailsAll: 0,
     hintsUsed: 0,
     streak: 0,
+    notes: [],
     times: [],
     elos: [],
     erreurs: [],
@@ -200,6 +146,26 @@ function createEmptySessionStats() {
 
 let sessionStats = createEmptySessionStats();
 
+// --- NOTE COMPOSITE MULTI-CRITÈRES (/20) ---
+function computeExoNote(reussi, fails, hintUsed, elapsedSec, lvl) {
+  if (!reussi) return 0;
+  const cfg = LEVELS_CONFIG.find(c => c.lvl === lvl) || LEVELS_CONFIG[0];
+  let note = 20;
+  note -= fails * 4;
+  if (hintUsed) note -= 6;
+
+  if (elapsedSec > cfg.targetSec * 4) {
+    note -= 4;
+  } else if (elapsedSec > cfg.targetSec * 2) {
+    note -= 2;
+  } else if (elapsedSec <= cfg.targetSec && fails === 0 && !hintUsed) {
+    note += 1;
+  }
+
+  return Math.max(0, Math.min(20, Math.round(note * 10) / 10));
+}
+
+// --- CHRONOMÈTRE ---
 function getElapsedSec() {
   const runningMs = timerRunning && timerLastTick ? Date.now() - timerLastTick : 0;
   return Math.floor((puzzleElapsedMs + runningMs) / 1000);
@@ -215,7 +181,6 @@ function renderTimerDisplay() {
 function updateTimerButton() {
   const btn = document.getElementById("btn-timer-toggle");
   btn.classList.remove("running", "paused");
-
   if (!hasStartedSession) {
     btn.textContent = "▶️ Commencer";
   } else if (timerRunning) {
@@ -255,13 +220,8 @@ function pauseTimer() {
 }
 
 function toggleTimer() {
-  if (!hasStartedSession) {
-    startTimer();
-  } else if (timerRunning) {
-    pauseTimer();
-  } else {
-    startTimer();
-  }
+  if (!hasStartedSession || !timerRunning) startTimer();
+  else pauseTimer();
 }
 
 function resetTimerForNewPuzzle() {
@@ -269,23 +229,18 @@ function resetTimerForNewPuzzle() {
   puzzleElapsedMs = 0;
   timerLastTick = null;
   timerRunning = false;
-
-  if (hasStartedSession) {
-    startTimer();
-  } else {
+  if (hasStartedSession) startTimer();
+  else {
     renderTimerDisplay();
     updateTimerButton();
   }
 }
 
-// Auto-pause si l'utilisateur change d'onglet (évite les temps AFK à 198s)
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && timerRunning) {
-    pauseTimer();
-  }
+  if (document.hidden && timerRunning) pauseTimer();
 });
 
-// --- STOCKFISH ENGINE ---
+// --- STOCKFISH ---
 let stockfish = null;
 let sfReady = false;
 
@@ -299,7 +254,7 @@ function initStockfish() {
     stockfish = new Worker(URL.createObjectURL(blob));
     stockfish.onmessage = (e) => handleStockfishMessage(e.data);
     stockfish.postMessage("uci");
-  } catch (err) {
+  } catch {
     sfPill.textContent = "Stockfish indispo";
     sfPill.className = "status-pill err";
   }
@@ -348,8 +303,8 @@ function updateEvalBar(whitePercent, label) {
   document.getElementById("eval-text").textContent = label;
 }
 
-// --- INITIALISATION ---
-document.addEventListener("DOMContentLoaded", () => {
+// --- CHARGEMENT PUZZLES & INITIALISATION ---
+document.addEventListener("DOMContentLoaded", async () => {
   setupTabs();
   initStockfish();
 
@@ -361,17 +316,41 @@ document.addEventListener("DOMContentLoaded", () => {
     if (soundEnabled) playSound("move");
   });
 
-  document.getElementById("theme-select").addEventListener("change", () => loadRandomPuzzle(false));
+  document.getElementById("theme-select").addEventListener("change", () => loadNextPuzzle(false));
   document.getElementById("btn-timer-toggle").addEventListener("click", toggleTimer);
-  document.getElementById("btn-next").addEventListener("click", () => loadRandomPuzzle(true));
+  document.getElementById("btn-next").addEventListener("click", () => loadNextPuzzle(true));
   document.getElementById("btn-hint").addEventListener("click", showHint);
   document.getElementById("btn-save-session").addEventListener("click", saveSessionToSheet);
   document.getElementById("btn-refresh-stats").addEventListener("click", fetchSheetData);
   document.getElementById("btn-ask-gemini").addEventListener("click", askGeminiCoach);
 
-  loadRandomPuzzle(false);
+  loadLocalHistoryCache();
+  await loadPuzzlesFile();
+  recomputeUnlockedLevels(false);
+  selectedLevel = maxUnlockedLevel;
+  populateThemesForLevel(selectedLevel);
+  renderLevelPanel();
+  loadNextPuzzle(false);
   fetchSheetData();
 });
+
+async function loadPuzzlesFile() {
+  const pill = document.getElementById("puzzles-status");
+  try {
+    let res = await fetch("Puzzles.json?v=1");
+    if (!res.ok) res = await fetch("puzzles.json?v=1");
+    if (!res.ok) throw new Error("Fichier Puzzles.json introuvable");
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) throw new Error("Liste vide");
+    PUZZLES = data;
+    pill.textContent = `${PUZZLES.length} puzzles ✓`;
+    pill.className = "status-pill ok";
+  } catch (err) {
+    PUZZLES = FALLBACK_PUZZLES;
+    pill.textContent = "Puzzles secours";
+    pill.className = "status-pill err";
+  }
+}
 
 function setupTabs() {
   document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -383,69 +362,217 @@ function setupTabs() {
   });
 }
 
-// --- GESTION DE L'ABANDON TOTAL ---
-function recordAbandon() {
-  const elapsed = getElapsedSec();
-  pauseTimer();
-  sessionStats.exosDone++;
-  sessionStats.abandons++;
-  sessionStats.streak = 0;
-  sessionStats.times.push(elapsed);
-  sessionStats.elos.push(currentPuzzle.elo || 600);
-
-  sessionStats.history.push({
-    id: currentPuzzle.id,
-    theme: currentPuzzle.theme,
-    elo: currentPuzzle.elo || 600,
-    statut: "ABANDON_TOTAL",
-    echecs_avant_abandon: currentFails,
-    indice_utilise: currentHintUsed,
-    temps_sec: elapsed
-  });
-
-  sessionStats.erreurs.push({
-    id_exo: currentPuzzle.id,
-    theme: currentPuzzle.theme,
-    elo_exo: currentPuzzle.elo || 600,
-    titre: currentPuzzle.title,
-    type: "ABANDON_TOTAL",
-    nb_echecs: currentFails,
-    indice_utilise: currentHintUsed,
-    temps_sec: elapsed,
-    meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`
-  });
-
-  playSound("abandon");
-  logExoToSheet(false, elapsed, "ABANDON");
-  updateScoreUI();
+// --- GESTION DES 7 PALIERS & VERROUILLAGE ---
+function loadLocalHistoryCache() {
+  try {
+    const raw = localStorage.getItem("chess_v3_exo_history");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) exoHistory = parsed;
+    }
+  } catch {}
 }
 
-// --- LOGIQUE ÉCHIQUIER + RÈGLES CHESS.JS ---
-function loadRandomPuzzle(fromNextButton = false) {
+function saveLocalHistoryCache() {
+  try {
+    localStorage.setItem("chess_v3_exo_history", JSON.stringify(exoHistory.slice(-1000)));
+  } catch {}
+}
+
+function getLevelStats(lvl) {
+  const cfg = LEVELS_CONFIG.find(c => c.lvl === lvl) || LEVELS_CONFIG[0];
+  const rows = exoHistory.filter(e => Number(e.Niveau || 1) === lvl);
+  const solvedIds = new Set(rows.filter(e => e.Reussi === "OUI").map(e => e.Id_Exo));
+  const uniqueSolved = solvedIds.size;
+
+  const last20 = rows.slice(-20);
+  const avgNote = last20.length
+    ? Math.round((last20.reduce((s, r) => s + Number(r.Note_Exo || 0), 0) / last20.length) * 10) / 10
+    : 0;
+  const perfectCount = last20.filter(
+    r => r.Reussi === "OUI" && Number(r.Nb_Echecs || 0) === 0 && Number(r.Nb_Indices || 0) === 0
+  ).length;
+  const perfectPct = last20.length ? Math.round((perfectCount / last20.length) * 100) : 0;
+
+  const completed =
+    uniqueSolved >= cfg.minExos &&
+    last20.length >= Math.min(20, cfg.minExos) &&
+    avgNote >= cfg.minAvg &&
+    perfectPct >= cfg.minPerfectPct;
+
+  return { cfg, totalAttempts: rows.length, uniqueSolved, last20Count: last20.length, avgNote, perfectPct, completed };
+}
+
+function recomputeUnlockedLevels(announce = true) {
+  const prevMax = maxUnlockedLevel;
+  let unlocked = 1;
+  for (let l = 1; l < LEVELS_CONFIG.length; l++) {
+    const st = getLevelStats(l);
+    if (st.completed) unlocked = l + 1;
+    else break;
+  }
+  maxUnlockedLevel = unlocked;
+
+  if (announce && maxUnlockedLevel > prevMax) {
+    const newCfg = LEVELS_CONFIG.find(c => c.lvl === maxUnlockedLevel);
+    const alertBox = document.getElementById("level-unlock-msg");
+    alertBox.textContent = `🎉 FÉLICITATIONS ! Tu viens de débloquer le Palier ${newCfg.lvl} — ${newCfg.name} (${newCfg.eloRange} Elo) !`;
+    alertBox.classList.remove("hidden");
+    playSound("success");
+  }
+}
+
+function renderLevelPanel() {
+  const st = getLevelStats(selectedLevel);
+  const cfg = st.cfg;
+
+  document.getElementById("level-badge-title").textContent = `Palier ${cfg.lvl} — ${cfg.name}`;
+  document.getElementById("level-elo-range").textContent = `(${cfg.eloRange} Elo • Temps cible ${cfg.targetSec}s)`;
+
+  const pillsWrap = document.getElementById("level-pills");
+  pillsWrap.innerHTML = LEVELS_CONFIG.map(c => {
+    const lvlSt = getLevelStats(c.lvl);
+    const isLocked = c.lvl > maxUnlockedLevel;
+    const isActive = c.lvl === selectedLevel;
+    const cls = ["lvl-pill"];
+    if (isActive) cls.push("active");
+    if (isLocked) cls.push("locked");
+    else if (lvlSt.completed) cls.push("completed");
+
+    const icon = isLocked ? "🔒" : (lvlSt.completed ? "✓" : "");
+    return `<button class="${cls.join(" ")}" data-lvl="${c.lvl}" ${isLocked ? "disabled title='Valide le palier précédent pour débloquer'" : ""}>${icon} Niv.${c.lvl}</button>`;
+  }).join("");
+
+  pillsWrap.querySelectorAll(".lvl-pill:not(.locked)").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const targetLvl = Number(btn.dataset.lvl);
+      if (targetLvl !== selectedLevel) {
+        selectedLevel = targetLvl;
+        document.getElementById("level-unlock-msg").classList.add("hidden");
+        populateThemesForLevel(selectedLevel);
+        renderLevelPanel();
+        loadNextPuzzle(false);
+      }
+    });
+  });
+
+  const exosPct = Math.min(100, Math.round((st.uniqueSolved / cfg.minExos) * 100));
+  document.getElementById("prog-exos-text").textContent = `${st.uniqueSolved} / ${cfg.minExos}`;
+  document.getElementById("prog-exos-bar").style.width = `${exosPct}%`;
+
+  const notePct = st.last20Count ? Math.min(100, Math.round((st.avgNote / cfg.minAvg) * 100)) : 0;
+  document.getElementById("prog-note-text").textContent = st.last20Count ? `${st.avgNote} / ${cfg.minAvg}` : `- / ${cfg.minAvg}`;
+  document.getElementById("prog-note-bar").style.width = `${notePct}%`;
+
+  const perfPct = st.last20Count ? Math.min(100, Math.round((st.perfectPct / cfg.minPerfectPct) * 100)) : 0;
+  document.getElementById("prog-perfect-text").textContent = st.last20Count ? `${st.perfectPct}% / ${cfg.minPerfectPct}%` : `- / ${cfg.minPerfectPct}%`;
+  document.getElementById("prog-perfect-bar").style.width = `${perfPct}%`;
+
+  document.getElementById("stat-unlocked-lvl").textContent = `Niv. ${maxUnlockedLevel} / 7`;
+}
+
+function populateThemesForLevel(lvl) {
+  const select = document.getElementById("theme-select");
+  const currentVal = select.value;
+  const themes = [...new Set(PUZZLES.filter(p => p.lvl === lvl).map(p => p.theme))].sort();
+  select.innerHTML = `<option value="Mixte">Mixte (Tous les thèmes)</option>` +
+    themes.map(t => `<option value="${t}">${t}</option>`).join("");
+  if (themes.includes(currentVal)) select.value = currentVal;
+}
+
+// --- SÉLECTION INTELLIGENTE (RÉPÉTITION ESPACÉE) ---
+function pickSmartPuzzle() {
+  const theme = document.getElementById("theme-select").value;
+  let pool = PUZZLES.filter(p => p.lvl === selectedLevel && (theme === "Mixte" || p.theme === theme));
+  if (!pool.length) pool = PUZZLES.filter(p => p.lvl === selectedLevel);
+  if (!pool.length) pool = PUZZLES;
+
+  const candidates = pool.length > 1 && currentPuzzle ? pool.filter(p => p.id !== currentPuzzle.id) : pool;
+
+  // Construire l'historique par ID d'exo
+  const lastResultById = {};
+  exoHistory.forEach(e => {
+    lastResultById[e.Id_Exo] = e;
+  });
+
+  // Priorité 1 (40% de chance si dispo) : puzzles ratés ou notés < 15/20 à réviser
+  const weakList = candidates.filter(p => {
+    const rec = lastResultById[p.id];
+    return rec && (rec.Reussi !== "OUI" || Number(rec.Note_Exo || 0) < 15);
+  });
+  if (weakList.length && Math.random() < 0.4) {
+    return weakList[Math.floor(Math.random() * weakList.length)];
+  }
+
+  // Priorité 2 : puzzles jamais encore essayés dans ce palier
+  const unseenList = candidates.filter(p => !lastResultById[p.id]);
+  if (unseenList.length) {
+    return unseenList[Math.floor(Math.random() * unseenList.length)];
+  }
+
+  // Priorité 3 : aléatoire dans le reste
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+// --- CHARGEMENT D'UN PUZZLE MULTI-COUPS ---
+function loadNextPuzzle(fromNextButton = false) {
   if (fromNextButton && currentPuzzle && !solvedCurrent) {
     recordAbandon();
   }
 
-  const theme = document.getElementById("theme-select").value;
-  const pool = theme === "Mixte" ? PUZZLES : PUZZLES.filter(p => p.theme === theme);
-  let nextPuzzle = pool[Math.floor(Math.random() * pool.length)];
-  if (pool.length > 1 && currentPuzzle && nextPuzzle.id === currentPuzzle.id) {
-    nextPuzzle = pool[(pool.indexOf(nextPuzzle) + 1) % pool.length];
-  }
-  currentPuzzle = nextPuzzle;
-
+  currentPuzzle = pickSmartPuzzle();
   game = new Chess(currentPuzzle.fen);
   selectedSq = null;
   legalMovesForSelected = [];
   lastMove = null;
   solvedCurrent = false;
   isAnimatingUndo = false;
+  isOpponentThinking = false;
   currentFails = 0;
   currentHintUsed = false;
 
+  // Jouer automatiquement moves[0] (le dernier coup de l'adversaire sur Lichess)
+  const setupUci = currentPuzzle.moves[0];
+  const setupMove = game.move({
+    from: setupUci.slice(0, 2),
+    to: setupUci.slice(2, 4),
+    promotion: setupUci[4] || undefined
+  });
+  if (setupMove) {
+    lastMove = { from: setupMove.from, to: setupMove.to };
+  }
+
+  currentMoveIndex = 1;
+  playerColor = game.turn();
+  boardOrientation = playerColor;
+
+  const totalPlayerMoves = Math.ceil((currentPuzzle.moves.length - 1) / 2);
+  const lvlCfg = LEVELS_CONFIG.find(c => c.lvl === selectedLevel) || LEVELS_CONFIG[0];
+
+  const turnEl = document.getElementById("turn-indicator");
+  turnEl.textContent = playerColor === "w" ? "⚪ Trait aux Blancs" : "⚫ Trait aux Noirs";
+  turnEl.className = playerColor === "w" ? "turn-white" : "turn-black";
+
   document.getElementById("exo-tag").textContent = currentPuzzle.theme;
-  document.getElementById("exo-title").textContent = currentPuzzle.title;
-  document.getElementById("exo-desc").textContent = currentPuzzle.desc;
+  document.getElementById("exo-elo-badge").textContent = `Elo ${currentPuzzle.elo}`;
+  document.getElementById("exo-title").textContent =
+    totalPlayerMoves > 1
+      ? `Trouve la combinaison (${totalPlayerMoves} coups)`
+      : `Trouve le meilleur coup`;
+  document.getElementById("exo-desc").textContent =
+    playerColor === "w"
+      ? "Tu joues les Blancs. Calcule bien avant de cliquer !"
+      : "Tu joues les Noirs (échiquier retourné). Calcule bien avant de cliquer !";
+
+  const hintBtn = document.getElementById("btn-hint");
+  if (!lvlCfg.allowHint) {
+    hintBtn.disabled = true;
+    hintBtn.textContent = "🔒 Sans indice";
+  } else {
+    hintBtn.disabled = false;
+    hintBtn.textContent = "💡 Indice";
+  }
+
   document.getElementById("feedback").className = "feedback hidden";
   document.getElementById("sf-bestmove").textContent = "Analyse Stockfish...";
 
@@ -467,6 +594,7 @@ function updateCurrentAttemptsBadge() {
   badge.classList.toggle("has-fails", currentFails > 0);
 }
 
+// --- AFFICHAGE DE L'ÉCHIQUIER (AVEC RETOURNEMENT NOIRS/BLANCS) ---
 function renderBoard(animateFrom = null, animateTo = null) {
   const board = document.getElementById("board");
   let dx = 0, dy = 0;
@@ -484,20 +612,23 @@ function renderBoard(animateFrom = null, animateTo = null) {
 
   board.innerHTML = "";
   const files = "abcdefgh";
+  const ranks = boardOrientation === "w" ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
+  const fileCols = boardOrientation === "w" ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0];
+  const bottomRank = boardOrientation === "w" ? 1 : 8;
+  const leftFile = boardOrientation === "w" ? 0 : 7;
 
-  for (let r = 8; r >= 1; r--) {
-    for (let f = 0; f < 8; f++) {
+  for (const r of ranks) {
+    for (const f of fileCols) {
       const sqName = files[f] + r;
       const sq = document.createElement("div");
-      sq.className = "square " + ((r + f) % 2 === 0 ? "dark" : "light");
+      // Vraie couleur des cases : a1 (r=1, f=0 -> 1+0=1) est foncée
+      sq.className = "square " + ((r + f) % 2 !== 0 ? "dark" : "light");
       sq.dataset.sq = sqName;
 
       if (lastMove && (sqName === lastMove.from || sqName === lastMove.to)) {
         sq.classList.add("last-move");
       }
-      if (selectedSq === sqName) {
-        sq.classList.add("selected");
-      }
+      if (selectedSq === sqName) sq.classList.add("selected");
 
       const legalMatch = legalMovesForSelected.find(m => m.to === sqName);
       if (legalMatch) {
@@ -523,13 +654,13 @@ function renderBoard(animateFrom = null, animateTo = null) {
         }
       }
 
-      if (r === 1) {
+      if (r === bottomRank) {
         const cf = document.createElement("span");
         cf.className = "coord-file";
         cf.textContent = files[f];
         sq.appendChild(cf);
       }
-      if (f === 0) {
+      if (f === leftFile) {
         const cr = document.createElement("span");
         cr.className = "coord-rank";
         cr.textContent = r;
@@ -543,15 +674,12 @@ function renderBoard(animateFrom = null, animateTo = null) {
 }
 
 function handleSquareClick(sqName) {
-  if (solvedCurrent || isAnimatingUndo) return;
+  if (solvedCurrent || isAnimatingUndo || isOpponentThinking) return;
+  if (game.turn() !== playerColor) return;
 
-  // Démarre/reprend le chrono automatiquement dès qu'on touche l'échiquier (fini les 0 sec !)
-  if (!timerRunning) {
-    startTimer();
-  }
+  if (!timerRunning) startTimer();
 
   const clickedPiece = game.get(sqName);
-  const turn = game.turn();
 
   if (selectedSq) {
     const legalMove = legalMovesForSelected.find(m => m.to === sqName);
@@ -568,7 +696,7 @@ function handleSquareClick(sqName) {
     return;
   }
 
-  if (clickedPiece && clickedPiece.color === turn) {
+  if (clickedPiece && clickedPiece.color === playerColor) {
     selectedSq = sqName;
     legalMovesForSelected = game.moves({ square: sqName, verbose: true });
     renderBoard();
@@ -583,81 +711,68 @@ function handleSquareClick(sqName) {
 }
 
 function executePlayerMove(fromSq, toSq) {
-  const move = game.move({ from: fromSq, to: toSq, promotion: "q" });
+  const expectedUci = currentPuzzle.moves[currentMoveIndex];
+  const expectedPromo = expectedUci && expectedUci.length === 5 ? expectedUci[4] : "q";
+  const move = game.move({ from: fromSq, to: toSq, promotion: expectedPromo });
   if (!move) return;
 
   playSound(move.captured ? "capture" : "move");
-
   selectedSq = null;
   legalMovesForSelected = [];
   lastMove = { from: fromSq, to: toSq };
 
-  const elapsed = getElapsedSec();
-  const isCorrect = (fromSq === currentPuzzle.from && toSq === currentPuzzle.to);
+  const playedUci = fromSq + toSq + (move.promotion || "");
+  const isCheckmate = game.in_checkmate();
+  const isCorrect = isCheckmate || playedUci === expectedUci;
   const fb = document.getElementById("feedback");
 
   renderBoard(fromSq, toSq);
   analyzePosition(game.fen());
 
   if (isCorrect) {
-    solvedCurrent = true;
-    pauseTimer();
-    sessionStats.exosDone++;
-    sessionStats.exosSolved++;
-    sessionStats.totalFailsBeforeSuccess += currentFails;
-    sessionStats.times.push(elapsed);
-    sessionStats.elos.push(currentPuzzle.elo || 600);
+    currentMoveIndex++;
 
-    if (currentFails === 0 && !currentHintUsed) {
-      sessionStats.exosSansErreur++;
-      sessionStats.streak++;
+    // Cas 1 : Fin de la combinaison (ou mat immédiat)
+    if (isCheckmate || currentMoveIndex >= currentPuzzle.moves.length) {
+      finishPuzzleSuccess(move, toSq);
     } else {
-      sessionStats.streak = 0;
+      // Cas 2 : Il reste des coups, l'adversaire répond automatiquement
+      fb.className = "feedback ok";
+      fb.innerHTML = `<strong>👍 Bon coup (${move.san}) !</strong> L'adversaire répond, trouve la suite...`;
+      isOpponentThinking = true;
+
+      setTimeout(() => {
+        const oppUci = currentPuzzle.moves[currentMoveIndex];
+        const oppMove = game.move({
+          from: oppUci.slice(0, 2),
+          to: oppUci.slice(2, 4),
+          promotion: oppUci[4] || undefined
+        });
+        currentMoveIndex++;
+        if (oppMove) {
+          lastMove = { from: oppMove.from, to: oppMove.to };
+          playSound(oppMove.captured ? "capture" : "move");
+          renderBoard(oppMove.from, oppMove.to);
+          analyzePosition(game.fen());
+        }
+        isOpponentThinking = false;
+      }, 460);
     }
-
-    sessionStats.history.push({
-      id: currentPuzzle.id,
-      theme: currentPuzzle.theme,
-      elo: currentPuzzle.elo || 600,
-      statut: "REUSSI",
-      echecs_avant_reussite: currentFails,
-      indice_utilise: currentHintUsed,
-      temps_sec: elapsed
-    });
-
-    setTimeout(() => playSound("success"), 110);
-
-    const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
-    if (targetEl) targetEl.classList.add("correct");
-
-    const meta = [];
-    if (currentFails > 0) meta.push(`${currentFails} échec${currentFails > 1 ? "s" : ""} avant réussite`);
-    if (currentHintUsed) meta.push("indice utilisé");
-    const metaTxt = meta.length ? ` <em>(${meta.join(", ")})</em>` : " <em>(sans faute !)</em>";
-
-    fb.className = "feedback ok";
-    fb.innerHTML = `<strong>✅ Bien joué (${move.san}) !</strong>${metaTxt}<br>${currentPuzzle.explanation}`;
-    document.getElementById("sf-bestmove").textContent = `Stockfish valide : ${move.san}`;
-
-    const nextBtn = document.getElementById("btn-next");
-    nextBtn.textContent = "Suivant ➔";
-    nextBtn.className = "btn primary";
-
-    // Envoi PROPRE vers Google Sheets (Nb_Echecs et Nb_Indices séparés)
-    logExoToSheet(true, elapsed, `${fromSq}-${toSq}`);
   } else {
     currentFails++;
     sessionStats.totalFailsAll++;
     sessionStats.streak = 0;
+
+    const elapsed = getElapsedSec();
     sessionStats.erreurs.push({
       id_exo: currentPuzzle.id,
+      niveau: currentPuzzle.lvl,
       theme: currentPuzzle.theme,
-      elo_exo: currentPuzzle.elo || 600,
-      titre: currentPuzzle.title,
+      elo_exo: currentPuzzle.elo,
       type: "ECHEC_TENTATIVE",
       temps_sec: elapsed,
       coup_joue: `${fromSq}-${toSq}`,
-      meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`,
+      meilleur_coup: `${expectedUci.slice(0, 2)}-${expectedUci.slice(2, 4)}`,
       indice_utilise: currentHintUsed
     });
 
@@ -665,7 +780,7 @@ function executePlayerMove(fromSq, toSq) {
     const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
     if (targetEl) targetEl.classList.add("wrong");
     fb.className = "feedback err";
-    fb.innerHTML = `<strong>❌ Coup imprécis (${move.san}).</strong> Échec n°${currentFails} sur cet exercice — réessaie !`;
+    fb.innerHTML = `<strong>❌ Coup imprécis (${move.san}).</strong> Échec n°${currentFails} — calcule bien la réponse adverse !`;
 
     updateCurrentAttemptsBadge();
 
@@ -682,8 +797,126 @@ function executePlayerMove(fromSq, toSq) {
   updateScoreUI();
 }
 
+function finishPuzzleSuccess(lastPlayerMove, toSq) {
+  solvedCurrent = true;
+  pauseTimer();
+  const elapsed = getElapsedSec();
+  const noteExo = computeExoNote(true, currentFails, currentHintUsed, elapsed, currentPuzzle.lvl);
+
+  sessionStats.exosDone++;
+  sessionStats.exosSolved++;
+  sessionStats.notes.push(noteExo);
+  sessionStats.times.push(elapsed);
+  sessionStats.elos.push(currentPuzzle.elo);
+
+  if (currentFails === 0 && !currentHintUsed) {
+    sessionStats.exosSansErreur++;
+    sessionStats.streak++;
+  } else {
+    sessionStats.streak = 0;
+  }
+
+  const solutionStr = currentPuzzle.moves.slice(1).join(" ");
+  const playedStr = `${lastPlayerMove.from}-${lastPlayerMove.to}`;
+
+  const logEntry = {
+    Date: new Date().toISOString(),
+    Niveau: currentPuzzle.lvl,
+    Theme: currentPuzzle.theme,
+    Id_Exo: currentPuzzle.id,
+    Elo_Exo: currentPuzzle.elo,
+    Reussi: "OUI",
+    Nb_Echecs: currentFails,
+    Nb_Indices: currentHintUsed ? 1 : 0,
+    Temps_Sec: elapsed,
+    Note_Exo: noteExo,
+    Coup_Joue: playedStr,
+    Meilleur_Coup: solutionStr
+  };
+  exoHistory.push(logEntry);
+  saveLocalHistoryCache();
+
+  sessionStats.history.push({
+    id: currentPuzzle.id,
+    theme: currentPuzzle.theme,
+    elo: currentPuzzle.elo,
+    note_20: noteExo,
+    echecs: currentFails,
+    indice: currentHintUsed,
+    temps_sec: elapsed
+  });
+
+  setTimeout(() => playSound("success"), 110);
+  const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
+  if (targetEl) targetEl.classList.add("correct");
+
+  const fb = document.getElementById("feedback");
+  fb.className = "feedback ok";
+  fb.innerHTML = `<strong>✅ Bravo (${lastPlayerMove.san}) ! Note de l'exo : ${noteExo} / 20</strong><br><em>${currentFails} échec • ${elapsed}s • Elo ${currentPuzzle.elo}</em>`;
+  document.getElementById("sf-bestmove").textContent = `Combinaison validée (${solutionStr})`;
+
+  const nextBtn = document.getElementById("btn-next");
+  nextBtn.textContent = "Suivant ➔";
+  nextBtn.className = "btn primary";
+
+  logExoToSheet(true, elapsed, playedStr, noteExo, solutionStr);
+  recomputeUnlockedLevels(true);
+  renderLevelPanel();
+  updateScoreUI();
+}
+
+function recordAbandon() {
+  const elapsed = getElapsedSec();
+  pauseTimer();
+  const noteExo = 0;
+
+  sessionStats.exosDone++;
+  sessionStats.abandons++;
+  sessionStats.streak = 0;
+  sessionStats.notes.push(0);
+  sessionStats.times.push(elapsed);
+  sessionStats.elos.push(currentPuzzle.elo);
+
+  const solutionStr = currentPuzzle.moves.slice(1).join(" ");
+
+  const logEntry = {
+    Date: new Date().toISOString(),
+    Niveau: currentPuzzle.lvl,
+    Theme: currentPuzzle.theme,
+    Id_Exo: currentPuzzle.id,
+    Elo_Exo: currentPuzzle.elo,
+    Reussi: "NON",
+    Nb_Echecs: currentFails,
+    Nb_Indices: currentHintUsed ? 1 : 0,
+    Temps_Sec: elapsed,
+    Note_Exo: 0,
+    Coup_Joue: "ABANDON",
+    Meilleur_Coup: solutionStr
+  };
+  exoHistory.push(logEntry);
+  saveLocalHistoryCache();
+
+  sessionStats.erreurs.push({
+    id_exo: currentPuzzle.id,
+    niveau: currentPuzzle.lvl,
+    theme: currentPuzzle.theme,
+    elo_exo: currentPuzzle.elo,
+    type: "ABANDON_TOTAL",
+    nb_echecs: currentFails,
+    indice_utilise: currentHintUsed,
+    temps_sec: elapsed,
+    meilleur_coup: solutionStr
+  });
+
+  playSound("abandon");
+  logExoToSheet(false, elapsed, "ABANDON", noteExo, solutionStr);
+  renderLevelPanel();
+  updateScoreUI();
+}
+
 function showHint() {
-  if (!currentPuzzle || solvedCurrent) return;
+  const lvlCfg = LEVELS_CONFIG.find(c => c.lvl === selectedLevel) || LEVELS_CONFIG[0];
+  if (!currentPuzzle || solvedCurrent || !lvlCfg.allowHint) return;
   if (!timerRunning) startTimer();
 
   if (!currentHintUsed) {
@@ -692,18 +925,27 @@ function showHint() {
     updateCurrentAttemptsBadge();
     updateScoreUI();
   }
-  selectedSq = currentPuzzle.from;
-  legalMovesForSelected = game.moves({ square: currentPuzzle.from, verbose: true });
+
+  const expectedUci = currentPuzzle.moves[currentMoveIndex];
+  const fromSq = expectedUci.slice(0, 2);
+  selectedSq = fromSq;
+  legalMovesForSelected = game.moves({ square: fromSq, verbose: true });
   renderBoard();
-  const fromEl = document.querySelector(`[data-sq="${currentPuzzle.from}"]`);
+
+  const fromEl = document.querySelector(`[data-sq="${fromSq}"]`);
   if (fromEl) fromEl.classList.add("hint");
+
   const fb = document.getElementById("feedback");
   fb.className = "feedback ok";
-  fb.textContent = "💡 Indice (compté dans le résumé) : " + currentPuzzle.hint;
+  fb.textContent = `💡 Indice (-6 pts sur la note) : regarde les coups de la pièce en ${fromSq}.`;
 }
 
 function updateScoreUI() {
   document.getElementById("score-val").textContent = `${sessionStats.exosSolved} / ${sessionStats.exosDone}`;
+  const avgNote = sessionStats.notes.length
+    ? (sessionStats.notes.reduce((a, b) => a + b, 0) / sessionStats.notes.length).toFixed(1)
+    : "-";
+  document.getElementById("session-note-val").textContent = `${avgNote} / 20`;
   document.getElementById("streak-val").textContent = `${sessionStats.streak} 🔥`;
   document.getElementById("sum-fails").textContent = sessionStats.totalFailsAll;
   document.getElementById("sum-abandons").textContent = sessionStats.abandons;
@@ -714,8 +956,11 @@ function updateScoreUI() {
   if (activeStats.exosDone === 0 && activeStats.totalFailsAll === 0) {
     recap.textContent = "Aucun exercice terminé pour le moment.";
   } else {
+    const recapNote = activeStats.notes.length
+      ? (activeStats.notes.reduce((a, b) => a + b, 0) / activeStats.notes.length).toFixed(1)
+      : "-";
     recap.innerHTML = `
-      <strong>Bilan prêt pour analyse :</strong> ${activeStats.exosSolved}/${activeStats.exosDone} réussis (${activeStats.exosSansErreur} sans faute) •
+      <strong>Palier ${selectedLevel} • Moyenne ${recapNote}/20 :</strong> ${activeStats.exosSolved}/${activeStats.exosDone} réussis (${activeStats.exosSansErreur} sans faute) •
       <strong>${activeStats.totalFailsAll}</strong> échec(s) •
       <strong>${activeStats.abandons}</strong> abandon(s) •
       <strong>${activeStats.hintsUsed}</strong> indice(s).
@@ -732,31 +977,43 @@ async function fetchSheetData() {
     if (data.status === "ok") {
       pill.textContent = "Sheet connecté ✓";
       pill.className = "status-pill ok";
+
+      if (Array.isArray(data.derniers_exos) && data.derniers_exos.length > 0) {
+        exoHistory = data.derniers_exos;
+        saveLocalHistoryCache();
+        recomputeUnlockedLevels(false);
+        renderLevelPanel();
+      }
       renderStats(data.sessions || []);
-      renderThemeBreakdown(data.derniers_exos || []);
+      renderLevelBreakdown();
+      renderThemeBreakdown(exoHistory);
       renderBilans(data.bilans || []);
     }
-  } catch (err) {
+  } catch {
     pill.textContent = "Erreur connexion";
     pill.className = "status-pill err";
+    renderLevelBreakdown();
+    renderThemeBreakdown(exoHistory);
   }
 }
 
-function logExoToSheet(reussi, tempsSec, coupJoue) {
+function logExoToSheet(reussi, tempsSec, coupJoue, noteExo, solutionStr) {
   fetch(API_URL, {
     method: "POST",
     body: JSON.stringify({
       action: "log_exo",
       session_id: currentSessionId,
+      niveau: currentPuzzle.lvl,
       theme: currentPuzzle.theme,
       id_exo: currentPuzzle.id,
-      elo_exo: currentPuzzle.elo || 600,
+      elo_exo: currentPuzzle.elo,
       reussi: reussi,
       nb_echecs: currentFails,
       nb_indices: currentHintUsed ? 1 : 0,
       temps_sec: tempsSec,
+      note_exo: noteExo,
       coup_joue: coupJoue,
-      meilleur_coup: `${currentPuzzle.from}-${currentPuzzle.to}`
+      meilleur_coup: solutionStr
     })
   }).catch(() => {});
 }
@@ -771,6 +1028,9 @@ async function saveSessionToSheet() {
   const avgTime = sessionStats.times.length
     ? Math.round(sessionStats.times.reduce((a, b) => a + b, 0) / sessionStats.times.length)
     : 0;
+  const avgNote = sessionStats.notes.length
+    ? Math.round((sessionStats.notes.reduce((a, b) => a + b, 0) / sessionStats.notes.length) * 10) / 10
+    : 0;
 
   try {
     const res = await fetch(API_URL, {
@@ -778,6 +1038,7 @@ async function saveSessionToSheet() {
       body: JSON.stringify({
         action: "log_session",
         session_id: currentSessionId,
+        niveau: selectedLevel,
         theme: document.getElementById("theme-select").value,
         nb_exos: sessionStats.exosDone,
         reussis: sessionStats.exosSolved,
@@ -785,13 +1046,13 @@ async function saveSessionToSheet() {
         nb_echecs: sessionStats.totalFailsAll,
         abandons: sessionStats.abandons,
         nb_indices: sessionStats.hintsUsed,
-        temps_moyen_sec: avgTime
+        temps_moyen_sec: avgTime,
+        note_moyenne: avgNote
       })
     });
     const data = await res.json();
     if (data.status === "ok") {
       msg.textContent = `✅ Session enregistrée ! Précision : ${data.precision_pct}% | Note : ${data.note_20}/20`;
-      // Sauvegarde pour le Coach Gemini même après réinitialisation de la session
       lastSavedSessionForCoach = JSON.parse(JSON.stringify(sessionStats));
       currentSessionId = "SES-" + Date.now();
       sessionStats = createEmptySessionStats();
@@ -816,7 +1077,7 @@ async function askGeminiCoach() {
   }
 
   box.classList.remove("hidden");
-  box.innerHTML = "⏳ Gemini analyse ta séance (échecs, abandons, indices, temps)...";
+  box.innerHTML = "⏳ Gemini analyse ta séance (palier, notes, échecs, indices, temps)...";
 
   const avgElo = activeStats.elos.length
     ? Math.round(activeStats.elos.reduce((a, b) => a + b, 0) / activeStats.elos.length)
@@ -828,6 +1089,7 @@ async function askGeminiCoach() {
       body: JSON.stringify({
         action: "analyze_gemini",
         stats: {
+          niveau: selectedLevel,
           elo_estime: avgElo,
           exercices_termines: activeStats.exosDone,
           reussis: activeStats.exosSolved,
@@ -871,8 +1133,9 @@ function renderStats(sessions) {
   document.getElementById("stat-precision").textContent = avgPrec + " %";
   document.getElementById("stat-note").textContent = avgNote + " / 20";
 
-  const labels = sessions.map((s, i) => `S${i + 1}`);
-  const values = sessions.map(s => Number(s.Precision_Pct || 0));
+  const labels = sessions.map((s, i) => `S${i + 1} (N${s.Niveau || 1})`);
+  const notesPct = sessions.map(s => Math.round((Number(s.Note_20 || 0) / 20) * 100));
+  const precisions = sessions.map(s => Number(s.Precision_Pct || 0));
 
   const ctx = document.getElementById("progressChart").getContext("2d");
   if (chartInstance) chartInstance.destroy();
@@ -880,17 +1143,45 @@ function renderStats(sessions) {
     type: "line",
     data: {
       labels,
-      datasets: [{
-        label: "Précision sans faute (%)",
-        data: values,
-        borderColor: "#10b981",
-        backgroundColor: "rgba(16, 185, 129, 0.15)",
-        fill: true,
-        tension: 0.3
-      }]
+      datasets: [
+        {
+          label: "Note (/20 en %)",
+          data: notesPct,
+          borderColor: "#3b82f6",
+          backgroundColor: "rgba(59, 130, 246, 0.12)",
+          fill: true,
+          tension: 0.3
+        },
+        {
+          label: "Précision sans faute (%)",
+          data: precisions,
+          borderColor: "#10b981",
+          backgroundColor: "rgba(16, 185, 129, 0.10)",
+          fill: false,
+          tension: 0.3
+        }
+      ]
     },
     options: { scales: { y: { min: 0, max: 100 } } }
   });
+}
+
+function renderLevelBreakdown() {
+  const container = document.getElementById("level-breakdown");
+  container.innerHTML = LEVELS_CONFIG.map(cfg => {
+    const st = getLevelStats(cfg.lvl);
+    const pct = Math.min(100, Math.round((st.uniqueSolved / cfg.minExos) * 100));
+    const badge = cfg.lvl > maxUnlockedLevel ? "🔒 Verrouillé" : (st.completed ? "✅ Validé" : "🔓 En cours");
+    return `
+      <div class="theme-stat-row">
+        <div class="theme-stat-top">
+          <span><strong>Niv.${cfg.lvl} — ${cfg.name}</strong> (${cfg.eloRange}) • ${badge}</span>
+          <span>${st.uniqueSolved}/${cfg.minExos} exos • Moy: ${st.last20Count ? st.avgNote + "/20" : "-"} • Sans faute: ${st.last20Count ? st.perfectPct + "%" : "-"}</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill blue" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join("");
 }
 
 function renderThemeBreakdown(exos) {
@@ -930,7 +1221,7 @@ function renderBilans(bilans) {
   }
   list.innerHTML = [...bilans].reverse().map(b => `
     <div class="bilan-item">
-      <strong>Note : ${b.Note_20}/20</strong> — ${b.Defaut_Principal}<br>
+      <strong>Palier ${b.Niveau || 1} — Note : ${b.Note_20}/20</strong> — ${b.Defaut_Principal}<br>
       <span style="color:#94a3b8">${b.Plan_Action}</span>
     </div>
   `).join("");
