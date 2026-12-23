@@ -60,13 +60,13 @@ const MATCH_STARTS = {
 };
 
 const MATCH_AI_CONFIG = {
-  1: { skill: 0, depth: 2, blunderRate: 0.35 },
-  2: { skill: 2, depth: 3, blunderRate: 0.15 },
-  3: { skill: 4, depth: 4, blunderRate: 0.05 },
-  4: { skill: 7, depth: 6, blunderRate: 0 },
-  5: { skill: 11, depth: 8, blunderRate: 0 },
-  6: { skill: 15, depth: 10, blunderRate: 0 },
-  7: { skill: 20, depth: 13, blunderRate: 0 }
+  1: { label: "Niv.1 (~600 Elo)",      skill: 0,  depth: 2,    blunderRate: 0.35 },
+  2: { label: "Niv.2 (~900 Elo)",      skill: 2,  depth: 3,    blunderRate: 0.15 },
+  3: { label: "Niv.3 (~1150 Elo)",     skill: 4,  depth: 4,    blunderRate: 0.05 },
+  4: { label: "Niv.4 (~1450 Elo)",     skill: 7,  depth: 6,    blunderRate: 0 },
+  5: { label: "Niv.5 (~1750 Elo)",     skill: 11, depth: 8,    blunderRate: 0 },
+  6: { label: "Niv.6 (~2050 Elo)",     skill: 15, depth: 10,   blunderRate: 0 },
+  7: { label: "Niv.7 (Maître 2600+)",  skill: 20, movetime: 1200, blunderRate: 0 }
 };
 
 const FALLBACK_PUZZLES = [
@@ -468,12 +468,34 @@ function recomputeUnlockedLevels(announce = true) {
   const prevMax = maxUnlockedLevel; let unlocked = 1;
   for (let l = 1; l < LEVELS_CONFIG.length; l++) { if (getLevelStats(l).completed) unlocked = l + 1; else break; }
   maxUnlockedLevel = unlocked;
+  syncMatchLevelLocking();
   if (announce && maxUnlockedLevel > prevMax) {
     const newCfg = LEVELS_CONFIG.find(c => c.lvl === maxUnlockedLevel), alertBox = document.getElementById("level-unlock-msg");
-    alertBox.textContent = `🎉 FÉLICITATIONS ! Palier ${newCfg.lvl} — ${newCfg.name} (${newCfg.eloRange} Elo) débloqué !`;
+    alertBox.textContent = `🎉 FÉLICITATIONS ! Palier ${newCfg.lvl} — ${newCfg.name} (${newCfg.eloRange} Elo) débloqué (Match IA Niv.${newCfg.lvl} déverrouillé) !`;
     alertBox.classList.remove("hidden"); playSound("success");
   }
 }
+
+function syncMatchLevelLocking() {
+  const sel = document.getElementById("match-lvl-select");
+  if (!sel) return;
+  Array.from(sel.options).forEach(opt => {
+    const lvl = Number(opt.value);
+    const cfg = MATCH_AI_CONFIG[lvl];
+    const baseLabel = cfg ? cfg.label : `Niv.${lvl}`;
+    if (lvl > maxUnlockedLevel) {
+      opt.disabled = true;
+      opt.textContent = `🔒 ${baseLabel} (Palier ${lvl} requis)`;
+    } else {
+      opt.disabled = false;
+      opt.textContent = baseLabel;
+    }
+  });
+  if (Number(sel.value) > maxUnlockedLevel) {
+    sel.value = String(maxUnlockedLevel);
+  }
+}
+
 function renderLevelPanel() {
   const st = getLevelStats(selectedLevel), cfg = st.cfg, totalInLvl = PUZZLES.filter(p => p.lvl === cfg.lvl).length;
   document.getElementById("level-badge-title").textContent = `Palier ${cfg.lvl} — ${cfg.name}${examPassedLevels[cfg.lvl] ? " • 🎓" : ""}`;
@@ -846,7 +868,11 @@ function initMatchStockfish() {
 }
 function startNewMatch() {
   initMatchStockfish();
-  matchAiLevel = Number(document.getElementById("match-lvl-select").value) || 1;
+  syncMatchLevelLocking();
+  const requestedLvl = Number(document.getElementById("match-lvl-select").value) || 1;
+  matchAiLevel = Math.min(requestedLvl, maxUnlockedLevel);
+  document.getElementById("match-lvl-select").value = String(matchAiLevel);
+
   const cc = document.getElementById("match-color-select").value;
   matchPlayerColor = cc === "rand" ? (Math.random() < 0.5 ? "w" : "b") : cc;
   const fen = MATCH_STARTS[document.getElementById("match-start-select").value] || MATCH_STARTS.standard;
@@ -872,7 +898,8 @@ function triggerMatchAiSearch() {
     if (legal.length > 0) { const r = legal[Math.floor(Math.random() * legal.length)]; applyMatchAiMove(r.from + r.to + (r.promotion || "")); return; }
   }
   matchSf.postMessage("stop"); matchSf.postMessage(`setoption name Skill Level value ${cfg.skill}`);
-  matchSf.postMessage(`position fen ${matchGame.fen()}`); matchSf.postMessage(`go depth ${cfg.depth}`);
+  matchSf.postMessage(`position fen ${matchGame.fen()}`);
+  matchSf.postMessage(cfg.movetime ? `go movetime ${cfg.movetime}` : `go depth ${cfg.depth}`);
 }
 function applyMatchAiMove(uci) {
   if (!uci || uci === "(none)" || matchEnded) { matchAiThinking = false; return; }
@@ -966,7 +993,7 @@ function setupTabs() {
       document.querySelectorAll(".tab-btn, .tab-panel").forEach(el => el.classList.remove("active"));
       btn.classList.add("active"); document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
       if (btn.dataset.tab === "stats") renderChart();
-      if (btn.dataset.tab === "match" && !matchGame) startNewMatch();
+      if (btn.dataset.tab === "match") { syncMatchLevelLocking(); if (!matchGame) startNewMatch(); }
       if (btn.dataset.tab === "openings") opBoardCtrl.render();
     });
   });
