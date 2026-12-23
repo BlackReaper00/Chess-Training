@@ -12,7 +12,6 @@ const LEVELS_CONFIG = [
   { lvl: 7, name: "Maître",         eloRange: "2150+",     targetSec: 75, minExos: 30, minAvg: 16.5, minPerfectPct: 75, allowHint: false }
 ];
 
-// Secours minimal uniquement si Puzzles.json ne répond pas
 const FALLBACK_PUZZLES = [
   {
     id: "FALLBACK-1", lvl: 1, elo: 550, theme: "Pièce gratuite",
@@ -27,7 +26,7 @@ const FALLBACK_PUZZLES = [
 ];
 
 let PUZZLES = [];
-let exoHistory = []; // Historique global (Google Sheets + session en cours)
+let exoHistory = [];
 let selectedLevel = 1;
 let maxUnlockedLevel = 1;
 
@@ -105,18 +104,29 @@ function playSound(type) {
 // --- ÉTAT DU JEU & SESSION ---
 let game = null;
 let currentPuzzle = null;
-let currentMoveIndex = 1; // moves[0] = coup d'ouverture de l'adversaire
+let currentMoveIndex = 1;
 let playerColor = "w";
 let boardOrientation = "w";
 let selectedSq = null;
 let legalMovesForSelected = [];
 let lastMove = null;
 let solvedCurrent = false;
+let showingSolution = false;
+let solutionAnimTimeouts = [];
 let isAnimatingUndo = false;
 let isOpponentThinking = false;
 let currentFails = 0;
 let currentHintUsed = false;
 let chartInstance = null;
+
+// Stockfish anti-spoiler & réfutation
+let forceShowEval = false;
+let latestEvalPct = 50;
+let latestEvalLabel = "0.0";
+let currentAnalysisFen = "";
+let isRefutationAnalysis = false;
+let refutationScoreLabel = "";
+let pendingRefutation = null;
 
 let currentSessionId = "SES-" + Date.now();
 let lastSavedSessionForCoach = null;
@@ -193,7 +203,7 @@ function updateTimerButton() {
 }
 
 function startTimer() {
-  if (solvedCurrent) {
+  if (solvedCurrent || showingSolution) {
     updateTimerButton();
     return;
   }
@@ -240,7 +250,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && timerRunning) pauseTimer();
 });
 
-// --- STOCKFISH ---
+// --- STOCKFISH + ANTI-SPOILER + RÉFUTATION ---
 let stockfish = null;
 let sfReady = false;
 
@@ -260,47 +270,100 @@ function initStockfish() {
   }
 }
 
+function isEvalVisibleNow() {
+  return forceShowEval || solvedCurrent || showingSolution;
+}
+
+function syncEvalBarVisibility() {
+  const bar = document.getElementById("eval-bar");
+  const toggleBtn = document.getElementById("btn-eval-toggle");
+  const visible = isEvalVisibleNow();
+
+  bar.classList.toggle("masked", !visible);
+  if (visible) {
+    document.getElementById("eval-fill").style.height = `${latestEvalPct}%`;
+    document.getElementById("eval-text").textContent = latestEvalLabel;
+  } else {
+    document.getElementById("eval-text").textContent = "?";
+  }
+
+  toggleBtn.textContent = forceShowEval ? "👁️ Eval visible" : "👁️ Eval masquée";
+  toggleBtn.classList.toggle("active", forceShowEval);
+
+  const readout = document.getElementById("sf-bestmove");
+  if (!solvedCurrent && !showingSolution) {
+    readout.textContent = visible ? `Stockfish : ${latestEvalLabel}` : "Stockfish en veille (anti-spoiler)";
+  }
+}
+
 function handleStockfishMessage(line) {
   const sfPill = document.getElementById("sf-status");
   if (line === "uciok") {
     sfReady = true;
     sfPill.textContent = "Stockfish prêt ✓";
     sfPill.className = "status-pill ok";
-    if (game) analyzePosition(game.fen());
+    if (game) analyzePosition(game.fen(), false);
+    return;
   }
 
   if (line.startsWith("info") && line.includes("score")) {
     const mateMatch = line.match(/score mate (-?\d+)/);
     const cpMatch = line.match(/score cp (-?\d+)/);
-    const turnMultiplier = game && game.turn() === "b" ? -1 : 1;
+    const fenTurn = currentAnalysisFen.split(" ")[1] === "b" ? -1 : 1;
 
+    let pct = 50;
+    let label = "0.0";
     if (mateMatch) {
-      const m = parseInt(mateMatch[1], 10) * turnMultiplier;
-      updateEvalBar(m > 0 ? 96 : 4, m > 0 ? `M${Math.abs(m)}` : `-M${Math.abs(m)}`);
+      const m = parseInt(mateMatch[1], 10) * fenTurn;
+      pct = m > 0 ? 96 : 4;
+      label = m > 0 ? `M${Math.abs(m)}` : `-M${Math.abs(m)}`;
     } else if (cpMatch) {
-      const cp = (parseInt(cpMatch[1], 10) / 100) * turnMultiplier;
-      const pct = Math.max(5, Math.min(95, 50 + cp * 6));
-      const label = Math.abs(cp) >= 10 ? (cp > 0 ? "+" : "") + Math.round(cp) : (cp > 0 ? "+" : "") + cp.toFixed(1);
-      updateEvalBar(pct, label);
+      const cp = (parseInt(cpMatch[1], 10) / 100) * fenTurn;
+      pct = Math.max(5, Math.min(95, 50 + cp * 6));
+      label = Math.abs(cp) >= 10 ? (cp > 0 ? "+" : "") + Math.round(cp) : (cp > 0 ? "+" : "") + cp.toFixed(1);
+    }
+
+    if (isRefutationAnalysis) {
+      refutationScoreLabel = label;
+    } else {
+      latestEvalPct = pct;
+      latestEvalLabel = label;
+      syncEvalBarVisibility();
     }
   }
 
   if (line.startsWith("bestmove")) {
-    const readout = document.getElementById("sf-bestmove");
-    if (!solvedCurrent) readout.textContent = "Stockfish actif (évaluation en direct)";
+    const uci = line.split(" ")[1];
+    if (isRefutationAnalysis && pendingRefutation && pendingRefutation.fen === currentAnalysisFen) {
+      if (uci && uci !== "(none)" && !solvedCurrent && !showingSolution) {
+        try {
+          const tmp = new Chess(currentAnalysisFen);
+          const refuteMove = tmp.move({
+            from: uci.slice(0, 2),
+            to: uci.slice(2, 4),
+            promotion: uci[4] || "q"
+          });
+          if (refuteMove) {
+            const fb = document.getElementById("feedback");
+            fb.className = "feedback err";
+            fb.innerHTML = `<strong>❌ Coup imprécis (${pendingRefutation.wrongSan}).</strong> Échec n°${pendingRefutation.failNum} — Réfutation Stockfish : <strong>${refuteMove.san}</strong> (${refutationScoreLabel || "perdant"}) !`;
+          }
+        } catch {}
+      }
+      pendingRefutation = null;
+      isRefutationAnalysis = false;
+    }
   }
 }
 
-function analyzePosition(fen) {
+function analyzePosition(fen, forRefutation = false) {
   if (!sfReady || !stockfish) return;
+  currentAnalysisFen = fen;
+  isRefutationAnalysis = forRefutation;
+  if (forRefutation) refutationScoreLabel = "";
   stockfish.postMessage("stop");
   stockfish.postMessage(`position fen ${fen}`);
-  stockfish.postMessage("go depth 12");
-}
-
-function updateEvalBar(whitePercent, label) {
-  document.getElementById("eval-fill").style.height = `${whitePercent}%`;
-  document.getElementById("eval-text").textContent = label;
+  stockfish.postMessage(forRefutation ? "go depth 8" : "go depth 12");
 }
 
 // --- CHARGEMENT PUZZLES & INITIALISATION ---
@@ -316,9 +379,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (soundEnabled) playSound("move");
   });
 
+  document.getElementById("btn-eval-toggle").addEventListener("click", () => {
+    forceShowEval = !forceShowEval;
+    syncEvalBarVisibility();
+  });
+
   document.getElementById("theme-select").addEventListener("change", () => loadNextPuzzle(false));
   document.getElementById("btn-timer-toggle").addEventListener("click", toggleTimer);
-  document.getElementById("btn-next").addEventListener("click", () => loadNextPuzzle(true));
+  document.getElementById("btn-next").addEventListener("click", handleNextOrAbandonClick);
   document.getElementById("btn-hint").addEventListener("click", showHint);
   document.getElementById("btn-save-session").addEventListener("click", saveSessionToSheet);
   document.getElementById("btn-refresh-stats").addEventListener("click", fetchSheetData);
@@ -345,7 +413,7 @@ async function loadPuzzlesFile() {
     PUZZLES = data;
     pill.textContent = `${PUZZLES.length} puzzles ✓`;
     pill.className = "status-pill ok";
-  } catch (err) {
+  } catch {
     PUZZLES = FALLBACK_PUZZLES;
     pill.textContent = "Puzzles secours";
     pill.className = "status-pill err";
@@ -472,30 +540,66 @@ function renderLevelPanel() {
   document.getElementById("stat-unlocked-lvl").textContent = `Niv. ${maxUnlockedLevel} / 7`;
 }
 
+function getMistakePuzzleIdsForLevel(lvl) {
+  const lastResultById = {};
+  exoHistory.forEach(e => {
+    if (Number(e.Niveau || 1) === lvl) {
+      lastResultById[e.Id_Exo] = e;
+    }
+  });
+  return new Set(
+    Object.values(lastResultById)
+      .filter(rec => rec.Reussi !== "OUI" || Number(rec.Note_Exo || 0) < 15)
+      .map(rec => rec.Id_Exo)
+  );
+}
+
 function populateThemesForLevel(lvl) {
   const select = document.getElementById("theme-select");
   const currentVal = select.value;
   const themes = [...new Set(PUZZLES.filter(p => p.lvl === lvl).map(p => p.theme))].sort();
-  select.innerHTML = `<option value="Mixte">Mixte (Tous les thèmes)</option>` +
+  const mistakeIds = getMistakePuzzleIdsForLevel(lvl);
+
+  select.innerHTML =
+    `<option value="Mixte">Mixte (Tous les thèmes)</option>` +
+    `<option value="__ERRORS__">🔁 Mes erreurs à réviser (${mistakeIds.size})</option>` +
     themes.map(t => `<option value="${t}">${t}</option>`).join("");
-  if (themes.includes(currentVal)) select.value = currentVal;
+
+  if (currentVal === "__ERRORS__" || themes.includes(currentVal)) {
+    select.value = currentVal;
+  } else {
+    select.value = "Mixte";
+  }
 }
 
-// --- SÉLECTION INTELLIGENTE (RÉPÉTITION ESPACÉE) ---
+// --- SÉLECTION INTELLIGENTE (RÉPÉTITION ESPACÉE + MODE ERREURS) ---
 function pickSmartPuzzle() {
-  const theme = document.getElementById("theme-select").value;
-  let pool = PUZZLES.filter(p => p.lvl === selectedLevel && (theme === "Mixte" || p.theme === theme));
-  if (!pool.length) pool = PUZZLES.filter(p => p.lvl === selectedLevel);
+  const select = document.getElementById("theme-select");
+  const theme = select.value;
+  const levelPool = PUZZLES.filter(p => p.lvl === selectedLevel);
+
+  if (theme === "__ERRORS__") {
+    const mistakeIds = getMistakePuzzleIdsForLevel(selectedLevel);
+    const errPool = levelPool.filter(p => mistakeIds.has(p.id));
+    if (errPool.length > 0) {
+      const cands = errPool.length > 1 && currentPuzzle ? errPool.filter(p => p.id !== currentPuzzle.id) : errPool;
+      return cands[Math.floor(Math.random() * cands.length)];
+    }
+    // Plus aucune erreur sur ce palier : retour propre à Mixte
+    select.value = "Mixte";
+  }
+
+  let pool = theme === "Mixte" || theme === "__ERRORS__"
+    ? levelPool
+    : levelPool.filter(p => p.theme === theme);
+  if (!pool.length) pool = levelPool;
   if (!pool.length) pool = PUZZLES;
 
   const candidates = pool.length > 1 && currentPuzzle ? pool.filter(p => p.id !== currentPuzzle.id) : pool;
 
   const lastResultById = {};
-  exoHistory.forEach(e => {
-    lastResultById[e.Id_Exo] = e;
-  });
+  exoHistory.forEach(e => { lastResultById[e.Id_Exo] = e; });
 
-  // Priorité 1 (40% de chance si dispo) : puzzles ratés ou notés < 15/20 à réviser
   const weakList = candidates.filter(p => {
     const rec = lastResultById[p.id];
     return rec && (rec.Reussi !== "OUI" || Number(rec.Note_Exo || 0) < 15);
@@ -504,7 +608,6 @@ function pickSmartPuzzle() {
     return weakList[Math.floor(Math.random() * weakList.length)];
   }
 
-  // Priorité 2 : puzzles jamais encore essayés dans ce palier
   const unseenList = candidates.filter(p => !lastResultById[p.id]);
   if (unseenList.length) {
     return unseenList[Math.floor(Math.random() * unseenList.length)];
@@ -513,24 +616,27 @@ function pickSmartPuzzle() {
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
-// --- CHARGEMENT D'UN PUZZLE MULTI-COUPS ---
-function loadNextPuzzle(fromNextButton = false) {
-  if (fromNextButton && currentPuzzle && !solvedCurrent) {
-    recordAbandon();
-  }
+function clearSolutionAnimation() {
+  solutionAnimTimeouts.forEach(id => clearTimeout(id));
+  solutionAnimTimeouts = [];
+}
 
+// --- CHARGEMENT D'UN PUZZLE MULTI-COUPS ---
+function loadNextPuzzle() {
+  clearSolutionAnimation();
+  pendingRefutation = null;
   currentPuzzle = pickSmartPuzzle();
   game = new Chess(currentPuzzle.fen);
   selectedSq = null;
   legalMovesForSelected = [];
   lastMove = null;
   solvedCurrent = false;
+  showingSolution = false;
   isAnimatingUndo = false;
   isOpponentThinking = false;
   currentFails = 0;
   currentHintUsed = false;
 
-  // Jouer automatiquement moves[0] (le dernier coup de l'adversaire sur Lichess)
   const setupUci = currentPuzzle.moves[0];
   const setupMove = game.move({
     from: setupUci.slice(0, 2),
@@ -573,7 +679,6 @@ function loadNextPuzzle(fromNextButton = false) {
   }
 
   document.getElementById("feedback").className = "feedback hidden";
-  document.getElementById("sf-bestmove").textContent = "Analyse Stockfish...";
 
   const nextBtn = document.getElementById("btn-next");
   nextBtn.textContent = "⏭️ Abandon";
@@ -581,8 +686,18 @@ function loadNextPuzzle(fromNextButton = false) {
 
   updateCurrentAttemptsBadge();
   renderBoard();
-  analyzePosition(game.fen());
+  syncEvalBarVisibility();
+  analyzePosition(game.fen(), false);
   resetTimerForNewPuzzle();
+}
+
+function handleNextOrAbandonClick() {
+  if (!currentPuzzle) return;
+  if (solvedCurrent || showingSolution) {
+    loadNextPuzzle();
+  } else {
+    triggerAbandonWithSolution();
+  }
 }
 
 function updateCurrentAttemptsBadge() {
@@ -593,8 +708,8 @@ function updateCurrentAttemptsBadge() {
   badge.classList.toggle("has-fails", currentFails > 0);
 }
 
-// --- AFFICHAGE DE L'ÉCHIQUIER (AVEC RETOURNEMENT NOIRS/BLANCS) ---
-function renderBoard(animateFrom = null, animateTo = null) {
+// --- AFFICHAGE DE L'ÉCHIQUIER ---
+function renderBoard(animateFrom = null, animateTo = null, highlightStep = false) {
   const board = document.getElementById("board");
   let dx = 0, dy = 0;
 
@@ -624,7 +739,7 @@ function renderBoard(animateFrom = null, animateTo = null) {
       sq.dataset.sq = sqName;
 
       if (lastMove && (sqName === lastMove.from || sqName === lastMove.to)) {
-        sq.classList.add("last-move");
+        sq.classList.add(highlightStep ? "solution-step" : "last-move");
       }
       if (selectedSq === sqName) sq.classList.add("selected");
 
@@ -672,7 +787,7 @@ function renderBoard(animateFrom = null, animateTo = null) {
 }
 
 function handleSquareClick(sqName) {
-  if (solvedCurrent || isAnimatingUndo || isOpponentThinking) return;
+  if (solvedCurrent || showingSolution || isAnimatingUndo || isOpponentThinking) return;
   if (game.turn() !== playerColor) return;
 
   if (!timerRunning) startTimer();
@@ -725,9 +840,10 @@ function executePlayerMove(fromSq, toSq) {
   const fb = document.getElementById("feedback");
 
   renderBoard(fromSq, toSq);
-  analyzePosition(game.fen());
 
   if (isCorrect) {
+    pendingRefutation = null;
+    analyzePosition(game.fen(), false);
     currentMoveIndex++;
 
     if (isCheckmate || currentMoveIndex >= currentPuzzle.moves.length) {
@@ -749,7 +865,7 @@ function executePlayerMove(fromSq, toSq) {
           lastMove = { from: oppMove.from, to: oppMove.to };
           playSound(oppMove.captured ? "capture" : "move");
           renderBoard(oppMove.from, oppMove.to);
-          analyzePosition(game.fen());
+          analyzePosition(game.fen(), false);
         }
         isOpponentThinking = false;
       }, 460);
@@ -758,6 +874,10 @@ function executePlayerMove(fromSq, toSq) {
     currentFails++;
     sessionStats.totalFailsAll++;
     sessionStats.streak = 0;
+
+    const blunderFen = game.fen();
+    pendingRefutation = { fen: blunderFen, wrongSan: move.san, failNum: currentFails };
+    analyzePosition(blunderFen, true);
 
     const elapsed = getElapsedSec();
     sessionStats.erreurs.push({
@@ -776,7 +896,7 @@ function executePlayerMove(fromSq, toSq) {
     const targetEl = document.querySelector(`[data-sq="${toSq}"]`);
     if (targetEl) targetEl.classList.add("wrong");
     fb.className = "feedback err";
-    fb.innerHTML = `<strong>❌ Coup imprécis (${move.san}).</strong> Échec n°${currentFails} — calcule bien la réponse adverse !`;
+    fb.innerHTML = `<strong>❌ Coup imprécis (${move.san}).</strong> Échec n°${currentFails} — calcul de la réfutation...`;
 
     updateCurrentAttemptsBadge();
 
@@ -786,8 +906,8 @@ function executePlayerMove(fromSq, toSq) {
       lastMove = null;
       isAnimatingUndo = false;
       renderBoard(toSq, fromSq);
-      analyzePosition(game.fen());
-    }, 750);
+      analyzePosition(game.fen(), false);
+    }, 800);
   }
 
   updateScoreUI();
@@ -796,6 +916,8 @@ function executePlayerMove(fromSq, toSq) {
 function finishPuzzleSuccess(lastPlayerMove, toSq) {
   solvedCurrent = true;
   pauseTimer();
+  syncEvalBarVisibility();
+
   const elapsed = getElapsedSec();
   const noteExo = computeExoNote(true, currentFails, currentHintUsed, elapsed, currentPuzzle.lvl);
 
@@ -815,7 +937,7 @@ function finishPuzzleSuccess(lastPlayerMove, toSq) {
   const solutionStr = currentPuzzle.moves.slice(1).join(" ");
   const playedStr = `${lastPlayerMove.from}-${lastPlayerMove.to}`;
 
-  const logEntry = {
+  exoHistory.push({
     Date: new Date().toISOString(),
     Niveau: currentPuzzle.lvl,
     Theme: currentPuzzle.theme,
@@ -828,8 +950,7 @@ function finishPuzzleSuccess(lastPlayerMove, toSq) {
     Note_Exo: noteExo,
     Coup_Joue: playedStr,
     Meilleur_Coup: solutionStr
-  };
-  exoHistory.push(logEntry);
+  });
   saveLocalHistoryCache();
 
   sessionStats.history.push({
@@ -849,22 +970,28 @@ function finishPuzzleSuccess(lastPlayerMove, toSq) {
   const fb = document.getElementById("feedback");
   fb.className = "feedback ok";
   fb.innerHTML = `<strong>✅ Bravo (${lastPlayerMove.san}) ! Note de l'exo : ${noteExo} / 20</strong><br><em>${currentFails} échec • ${elapsed}s • Elo ${currentPuzzle.elo}</em>`;
-  document.getElementById("sf-bestmove").textContent = `Combinaison validée (${solutionStr})`;
+  document.getElementById("sf-bestmove").textContent = `Eval finale : ${latestEvalLabel} • Validé (${solutionStr})`;
 
   const nextBtn = document.getElementById("btn-next");
   nextBtn.textContent = "Suivant ➔";
   nextBtn.className = "btn primary";
 
   logExoToSheet(true, elapsed, playedStr, noteExo, solutionStr);
+  populateThemesForLevel(selectedLevel);
   recomputeUnlockedLevels(true);
   renderLevelPanel();
   updateScoreUI();
 }
 
-function recordAbandon() {
+function triggerAbandonWithSolution() {
+  showingSolution = true;
+  pendingRefutation = null;
+  selectedSq = null;
+  legalMovesForSelected = [];
+
   const elapsed = getElapsedSec();
   pauseTimer();
-  const noteExo = 0;
+  syncEvalBarVisibility();
 
   sessionStats.exosDone++;
   sessionStats.abandons++;
@@ -873,9 +1000,10 @@ function recordAbandon() {
   sessionStats.times.push(elapsed);
   sessionStats.elos.push(currentPuzzle.elo);
 
-  const solutionStr = currentPuzzle.moves.slice(1).join(" ");
+  const solutionMoves = currentPuzzle.moves.slice(currentMoveIndex);
+  const fullSolutionStr = currentPuzzle.moves.slice(1).join(" ");
 
-  const logEntry = {
+  exoHistory.push({
     Date: new Date().toISOString(),
     Niveau: currentPuzzle.lvl,
     Theme: currentPuzzle.theme,
@@ -887,9 +1015,8 @@ function recordAbandon() {
     Temps_Sec: elapsed,
     Note_Exo: 0,
     Coup_Joue: "ABANDON",
-    Meilleur_Coup: solutionStr
-  };
-  exoHistory.push(logEntry);
+    Meilleur_Coup: fullSolutionStr
+  });
   saveLocalHistoryCache();
 
   sessionStats.erreurs.push({
@@ -901,18 +1028,55 @@ function recordAbandon() {
     nb_echecs: currentFails,
     indice_utilise: currentHintUsed,
     temps_sec: elapsed,
-    meilleur_coup: solutionStr
+    meilleur_coup: fullSolutionStr
   });
 
   playSound("abandon");
-  logExoToSheet(false, elapsed, "ABANDON", noteExo, solutionStr);
+  logExoToSheet(false, elapsed, "ABANDON", 0, fullSolutionStr);
+  populateThemesForLevel(selectedLevel);
   renderLevelPanel();
   updateScoreUI();
+
+  document.getElementById("btn-hint").disabled = true;
+  const nextBtn = document.getElementById("btn-next");
+  nextBtn.textContent = "Suivant ➔";
+  nextBtn.className = "btn primary";
+
+  const fb = document.getElementById("feedback");
+  fb.className = "feedback err";
+  fb.innerHTML = `<strong>⏭️ Abandon (0 / 20) — Solution animée :</strong> <span id="sol-san-seq">...</span>`;
+  document.getElementById("sf-bestmove").textContent = `Solution en cours d'animation...`;
+
+  // Jouer visuellement la combinaison étape par étape
+  const playedSans = [];
+  solutionMoves.forEach((uci, idx) => {
+    const tid = setTimeout(() => {
+      if (!showingSolution) return;
+      const m = game.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci[4] || "q"
+      });
+      if (m) {
+        playedSans.push(m.san);
+        lastMove = { from: m.from, to: m.to };
+        playSound(m.captured ? "capture" : "move");
+        renderBoard(m.from, m.to, true);
+        analyzePosition(game.fen(), false);
+        const seqEl = document.getElementById("sol-san-seq");
+        if (seqEl) seqEl.textContent = playedSans.join(" → ");
+      }
+      if (idx === solutionMoves.length - 1) {
+        document.getElementById("sf-bestmove").textContent = `Solution complète : ${playedSans.join(" ")}`;
+      }
+    }, 550 * (idx + 1));
+    solutionAnimTimeouts.push(tid);
+  });
 }
 
 function showHint() {
   const lvlCfg = LEVELS_CONFIG.find(c => c.lvl === selectedLevel) || LEVELS_CONFIG[0];
-  if (!currentPuzzle || solvedCurrent || !lvlCfg.allowHint) return;
+  if (!currentPuzzle || solvedCurrent || showingSolution || !lvlCfg.allowHint) return;
   if (!timerRunning) startTimer();
 
   if (!currentHintUsed) {
@@ -977,6 +1141,7 @@ async function fetchSheetData() {
       if (Array.isArray(data.derniers_exos) && (data.derniers_exos.length > 0 || sessionStats.exosDone === 0)) {
         exoHistory = data.derniers_exos;
         saveLocalHistoryCache();
+        populateThemesForLevel(selectedLevel);
         recomputeUnlockedLevels(false);
         renderLevelPanel();
       }
