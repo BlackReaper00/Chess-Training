@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chess Training — Programme Complet V4</title>
+  <title>Chess Training — V5</title>
   <link rel="icon" type="image/png" href="icon.png?v=2" />
-  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="style.css?v=15" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 </head>
@@ -13,7 +13,8 @@
   <header class="topbar">
     <div class="brand">
       <img src="icon.png" alt="Logo Chess Training" class="brand-icon" />
-      Chess Training <span class="badge">V4</span>
+      <span>Chess Training</span>
+      <span id="sys-status-dot" class="sys-dot loading" title="Initialisation..."></span>
     </div>
     <nav class="nav-tabs">
       <button class="tab-btn active" data-tab="train">Entraînement</button>
@@ -23,11 +24,8 @@
       <button class="tab-btn" data-tab="coach">Coach Gemini</button>
     </nav>
     <div class="status-group">
-      <div id="elo-pill-header" class="elo-header-pill" title="Ton Elo tactique dynamique">🏆 Elo 600</div>
-      <button id="btn-sound" class="sound-pill" title="Activer / couper les bruitages">🔊 Son</button>
-      <div id="puzzles-status" class="status-pill">Puzzles...</div>
-      <div id="sf-status" class="status-pill">Stockfish...</div>
-      <div id="api-status" class="status-pill">Connexion Sheet...</div>
+      <div id="elo-pill-header" class="elo-header-pill" title="Ton Elo tactique dynamique">🏆 600</div>
+      <button id="btn-sound" class="sound-pill" title="Activer / couper les bruitages">🔊</button>
     </div>
   </header>
 
@@ -36,34 +34,15 @@
     <section id="tab-train" class="tab-panel active">
       <div class="level-panel">
         <div class="level-top-row">
-          <div>
+          <div class="level-info-line">
             <span id="level-badge-title" class="level-main-title">Palier 1 — Très Facile</span>
-            <span id="level-elo-range" class="level-elo-sub">(400–749 Elo • Cible 15s)</span>
+            <span id="level-elo-range" class="level-elo-sub">(400–749 Elo)</span>
+            <span id="prog-summary-text" class="prog-summary-inline">• 0 / 30 exos • Moy : -/20 • Sans faute : -</span>
           </div>
           <div id="level-pills" class="level-pills"></div>
         </div>
-        <div class="level-bars">
-          <div class="lvl-prog-item">
-            <div class="lvl-prog-head">
-              <span>Exos uniques réussis</span>
-              <strong id="prog-exos-text">0 / 30</strong>
-            </div>
-            <div class="progress-track"><div id="prog-exos-bar" class="progress-fill" style="width:0%"></div></div>
-          </div>
-          <div class="lvl-prog-item">
-            <div class="lvl-prog-head">
-              <span>Moyenne (20 derniers)</span>
-              <strong id="prog-note-text">- / 20 (min 15)</strong>
-            </div>
-            <div class="progress-track"><div id="prog-note-bar" class="progress-fill blue" style="width:0%"></div></div>
-          </div>
-          <div class="lvl-prog-item">
-            <div class="lvl-prog-head">
-              <span>Sans faute (20 derniers)</span>
-              <strong id="prog-perfect-text">- (min 70%)</strong>
-            </div>
-            <div class="progress-track"><div id="prog-perfect-bar" class="progress-fill amber" style="width:0%"></div></div>
-          </div>
+        <div class="progress-track slim">
+          <div id="prog-exos-bar" class="progress-fill" style="width:0%"></div>
         </div>
         <div id="level-unlock-msg" class="lvl-unlock-alert hidden"></div>
       </div>
@@ -83,9 +62,9 @@
 
           <div class="board-footer">
             <span id="turn-indicator">Trait aux Blancs</span>
-            <span id="sf-bestmove" class="sf-readout">Stockfish en veille (anti-spoiler)</span>
+            <span id="sf-bestmove" class="sf-readout">Stockfish prêt</span>
             <div class="footer-right">
-              <button id="btn-eval-toggle" class="eval-toggle-btn" title="Afficher/masquer l'évaluation">👁️ Eval masquée</button>
+              <button id="btn-eval-toggle" class="eval-toggle-btn" title="Afficher/masquer l'évaluation">👁️ Eval</button>
               <span id="timer">00:00</span>
             </div>
           </div>
@@ -105,15 +84,14 @@
           </div>
 
           <div id="theme-row-wrap" class="theme-row">
-            <label for="theme-select">Thème :</label>
-            <select id="theme-select">
-              <option value="Mixte">Mixte (Tous les thèmes)</option>
+            <select id="theme-select" aria-label="Filtrer par thème">
+              <option value="Mixte">Thème : Mixte (Tous)</option>
             </select>
           </div>
 
           <div class="kpi-mini">
             <div class="mini-box"><span>Réussis</span><strong id="score-val">0 / 0</strong></div>
-            <div class="mini-box"><span>Note séance</span><strong id="session-note-val">- / 20</strong></div>
+            <div class="mini-box"><span>Note</span><strong id="session-note-val">- / 20</strong></div>
             <div class="mini-box"><span>Série</span><strong id="streak-val">0 🔥</strong></div>
           </div>
 
@@ -124,7 +102,7 @@
               <span id="exo-attempts-badge" class="attempts-badge">0 échec</span>
             </div>
             <h2 id="exo-title">Chargement...</h2>
-            <p id="exo-desc">Glisse ou clique une pièce. Clic droit pour tracer des flèches.</p>
+            <p id="exo-desc">Blancs à jouer</p>
           </div>
 
           <div id="feedback" class="feedback hidden"></div>
@@ -135,27 +113,9 @@
             <button id="btn-next" class="btn warn">⏭️ Abandon</button>
           </div>
 
-          <div class="session-summary-box">
-            <div class="summary-title">Résumé de la session en cours</div>
-            <div class="summary-grid">
-              <div class="summary-item">
-                <span>Échecs totaux</span>
-                <strong id="sum-fails">0</strong>
-              </div>
-              <div class="summary-item">
-                <span>Abandons</span>
-                <strong id="sum-abandons">0</strong>
-              </div>
-              <div class="summary-item">
-                <span>Indices utilisés</span>
-                <strong id="sum-hints">0</strong>
-              </div>
-            </div>
-          </div>
-
           <div class="bottom-actions">
-            <hr class="divider" />
-            <button id="btn-save-session" class="btn success full">💾 Enregistrer la session dans Google Sheets</button>
+            <div id="session-mini-line" class="session-mini-line">Session : 0 échec • 0 abandon • 0 indice</div>
+            <button id="btn-save-session" class="btn save-idle full">💾 Enregistrer la session</button>
             <p id="save-msg" class="small-msg"></p>
           </div>
         </div>
@@ -196,9 +156,9 @@
 
           <div id="op-feedback" class="feedback hidden"></div>
 
-          <div class="btn-group">
+          <div class="btn-group" style="margin-top: auto;">
             <button id="btn-op-hint" class="btn secondary">💡 Voir le coup</button>
-            <button id="btn-op-restart" class="btn primary">🔄 Recommencer la ligne</button>
+            <button id="btn-op-restart" class="btn primary">🔄 Recommencer</button>
           </div>
         </div>
       </div>
@@ -267,7 +227,7 @@
             <button id="btn-match-resign" class="btn warn">🏳️ Abandonner</button>
           </div>
 
-          <button id="btn-match-analyze" class="btn success full">✨ Analyser la partie avec Coach Gemini</button>
+          <button id="btn-match-analyze" class="btn save-idle full">✨ Analyser avec Coach Gemini</button>
           <div id="match-gemini-box" class="gemini-box hidden"></div>
         </div>
       </div>
@@ -327,6 +287,6 @@
     </section>
   </main>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
