@@ -77,6 +77,7 @@ const FALLBACK_PUZZLES = [
 let PUZZLES = [], exoHistory = [], selectedLevel = 1, maxUnlockedLevel = 1, currentTacticalElo = 600, chartMode = "elo", cachedSessions = [];
 let trainMode = "classic", survivalLives = 3, survivalScore = 0, survivalBest = 0, survivalUsedIds = new Set();
 let examResults = [], examPassedLevels = {}, openingMastery = {}, matchStats = { w: 0, d: 0, l: 0 };
+let showTrainLegalMoves = false, hintRevealsMoves = false, showMatchLegalMoves = true;
 
 const sysHealth = { puzzles: "loading", sf: "loading", sheet: "loading", puzzlesCount: 0 };
 function updateSysStatusDot() {
@@ -177,6 +178,7 @@ function createInteractiveBoard(boardId, arrowId, hooks) {
   function render(animateFrom = null, animateTo = null, highlightStep = false) {
     const chess = hooks.getGame();
     if (!chess) return;
+    const showDots = hooks.showLegalMoves ? hooks.showLegalMoves() : true;
     let dx = 0, dy = 0;
     if (animateFrom && animateTo) {
       const fEl = board.querySelector(`[data-sq="${animateFrom}"]`), tEl = board.querySelector(`[data-sq="${animateTo}"]`);
@@ -194,8 +196,10 @@ function createInteractiveBoard(boardId, arrowId, hooks) {
         if (state.lastMove && (sqName === state.lastMove.from || sqName === state.lastMove.to)) sq.classList.add(highlightStep ? "solution-step" : "last-move");
         if (state.highlights.has(sqName)) sq.classList.add(state.highlights.get(sqName) === "red" ? "user-hl-red" : "user-hl-green");
         if (state.selectedSq === sqName) sq.classList.add("selected");
-        const legalMatch = state.legalMoves.find(m => m.to === sqName);
-        if (legalMatch) sq.classList.add(legalMatch.captured ? "legal-capture" : "legal-move");
+        if (showDots) {
+          const legalMatch = state.legalMoves.find(m => m.to === sqName);
+          if (legalMatch) sq.classList.add(legalMatch.captured ? "legal-capture" : "legal-move");
+        }
 
         const piece = chess.get(sqName);
         if (piece) {
@@ -311,10 +315,31 @@ let sessionStats = createEmptySessionStats();
 
 const trainBoardCtrl = createInteractiveBoard("board", "arrow-overlay", {
   getGame: () => game, getPlayerColor: () => playerColor,
+  showLegalMoves: () => (trainMode === "classic" && showTrainLegalMoves) || hintRevealsMoves,
   canInteract: () => !solvedCurrent && !showingSolution && !isAnimatingUndo && !isOpponentThinking && !(trainMode === "survival" && survivalLives <= 0),
   onInteractStart: () => { if (!timerRunning) startTimer(); },
   onMove: (f, t, d) => executePlayerMove(f, t, d)
 });
+
+function syncMovesToggleUI() {
+  const trainBtn = document.getElementById("btn-train-moves-toggle");
+  if (trainBtn) {
+    if (trainMode !== "classic") {
+      trainBtn.disabled = true;
+      trainBtn.textContent = "🔒 Masqués";
+      trainBtn.classList.remove("active");
+    } else {
+      trainBtn.disabled = false;
+      trainBtn.textContent = showTrainLegalMoves ? "🎯 Coups" : "🎯 Masqués";
+      trainBtn.classList.toggle("active", showTrainLegalMoves);
+    }
+  }
+  const matchBtn = document.getElementById("btn-match-moves-toggle");
+  if (matchBtn) {
+    matchBtn.textContent = showMatchLegalMoves ? "🎯 Coups" : "🎯 Masqués";
+    matchBtn.classList.toggle("active", showMatchLegalMoves);
+  }
+}
 
 function computeExoNote(reussi, fails, hintUsed, elapsedSec, lvl) {
   if (!reussi) return 0;
@@ -425,6 +450,7 @@ function setTrainMode(mode) {
     themeWrap.classList.add("hidden"); survBanner.classList.remove("hidden");
     examResults = []; updateExamBanner();
   } else { themeWrap.classList.remove("hidden"); survBanner.classList.add("hidden"); }
+  syncMovesToggleUI();
   loadNextPuzzle();
 }
 function updateSurvivalBanner() {
@@ -480,28 +506,18 @@ function syncMatchLevelLocking() {
   const sel = document.getElementById("match-lvl-select");
   if (!sel) return;
   Array.from(sel.options).forEach(opt => {
-    const lvl = Number(opt.value);
-    const cfg = MATCH_AI_CONFIG[lvl];
-    const baseLabel = cfg ? cfg.label : `Niv.${lvl}`;
-    if (lvl > maxUnlockedLevel) {
-      opt.disabled = true;
-      opt.textContent = `🔒 ${baseLabel} (Palier ${lvl} requis)`;
-    } else {
-      opt.disabled = false;
-      opt.textContent = baseLabel;
-    }
+    const lvl = Number(opt.value), cfg = MATCH_AI_CONFIG[lvl], baseLabel = cfg ? cfg.label : `Niv.${lvl}`;
+    if (lvl > maxUnlockedLevel) { opt.disabled = true; opt.textContent = `🔒 ${baseLabel} (Palier ${lvl} requis)`; }
+    else { opt.disabled = false; opt.textContent = baseLabel; }
   });
-  if (Number(sel.value) > maxUnlockedLevel) {
-    sel.value = String(maxUnlockedLevel);
-  }
+  if (Number(sel.value) > maxUnlockedLevel) sel.value = String(maxUnlockedLevel);
 }
 
 function renderLevelPanel() {
   const st = getLevelStats(selectedLevel), cfg = st.cfg, totalInLvl = PUZZLES.filter(p => p.lvl === cfg.lvl).length;
   document.getElementById("level-badge-title").textContent = `Palier ${cfg.lvl} — ${cfg.name}${examPassedLevels[cfg.lvl] ? " • 🎓" : ""}`;
   document.getElementById("level-elo-range").textContent = `(${cfg.eloRange} Elo)`;
-  const moyTxt = st.last20Count ? `${st.avgNote}/20` : `-/20`;
-  const perfTxt = st.last20Count ? `${st.perfectPct}%` : `-`;
+  const moyTxt = st.last20Count ? `${st.avgNote}/20` : `-/20`, perfTxt = st.last20Count ? `${st.perfectPct}%` : `-`;
   document.getElementById("prog-summary-text").textContent =
     `• ${st.uniqueSolved}/${cfg.minExos} exos (${totalInLvl} dispo) • Moy : ${moyTxt} (min ${cfg.minAvg}) • Sans faute : ${perfTxt} (min ${cfg.minPerfectPct}%)`;
   document.getElementById("prog-exos-bar").style.width = `${Math.min(100, Math.round((st.uniqueSolved / cfg.minExos) * 100))}%`;
@@ -574,7 +590,7 @@ function pickSmartPuzzle() {
 function clearSolutionAnimation() { solutionAnimTimeouts.forEach(id => clearTimeout(id)); solutionAnimTimeouts = []; }
 
 function loadNextPuzzle() {
-  clearSolutionAnimation(); pendingRefutation = null;
+  clearSolutionAnimation(); pendingRefutation = null; hintRevealsMoves = false;
   trainBoardCtrl.state.highlights.clear(); trainBoardCtrl.state.arrows = [];
   trainBoardCtrl.state.selectedSq = null; trainBoardCtrl.state.legalMoves = [];
   if (trainMode === "survival" && survivalLives <= 0) { survivalLives = 3; survivalScore = 0; survivalUsedIds.clear(); updateSurvivalBanner(); }
@@ -614,6 +630,7 @@ function executePlayerMove(fromSq, toSq, fromDrag = false) {
   const expectedUci = currentPuzzle.moves[currentMoveIndex], expectedPromo = expectedUci && expectedUci.length === 5 ? expectedUci[4] : "q";
   const move = game.move({ from: fromSq, to: toSq, promotion: expectedPromo });
   if (!move) return;
+  hintRevealsMoves = false;
   playSound(move.captured ? "capture" : "move");
   trainBoardCtrl.state.lastMove = { from: fromSq, to: toSq };
   const playedUci = fromSq + toSq + (move.promotion || ""), isCheckmate = game.in_checkmate(), isCorrect = isCheckmate || playedUci === expectedUci, fb = document.getElementById("feedback");
@@ -749,6 +766,7 @@ function showHint() {
   if (!currentPuzzle || solvedCurrent || showingSolution || trainMode !== "classic" || !lvlCfg.allowHint) return;
   if (!timerRunning) startTimer();
   if (!currentHintUsed) { currentHintUsed = true; sessionStats.hintsUsed++; updateCurrentAttemptsBadge(); updateScoreUI(); }
+  hintRevealsMoves = true;
   const expectedUci = currentPuzzle.moves[currentMoveIndex], fromSq = expectedUci.slice(0, 2);
   trainBoardCtrl.state.selectedSq = fromSq; trainBoardCtrl.state.legalMoves = game.moves({ square: fromSq, verbose: true }); trainBoardCtrl.render();
   const fromEl = trainBoardCtrl.board.querySelector(`[data-sq="${fromSq}"]`); if (fromEl) fromEl.classList.add("hint");
@@ -780,6 +798,7 @@ function updateScoreUI() {
 let opGame = null, currentOpening = OPENING_LINES[0], opStepIdx = 0, opFails = 0, opThinking = false;
 const opBoardCtrl = createInteractiveBoard("op-board", "op-arrow-overlay", {
   getGame: () => opGame, getPlayerColor: () => currentOpening.color,
+  showLegalMoves: () => true,
   canInteract: () => !opThinking && opStepIdx < currentOpening.moves.length,
   onMove: (f, t, d) => handleOpeningPlayerMove(f, t, d)
 });
@@ -851,6 +870,7 @@ function showOpeningHint() {
 let matchGame = null, matchPlayerColor = "w", matchAiLevel = 1, matchAiThinking = false, matchEnded = false, matchSf = null, matchSfReady = false, matchHistorySans = [];
 const matchBoardCtrl = createInteractiveBoard("match-board", "match-arrow-overlay", {
   getGame: () => matchGame, getPlayerColor: () => matchPlayerColor,
+  showLegalMoves: () => showMatchLegalMoves,
   canInteract: () => !matchEnded && !matchAiThinking && matchGame && matchGame.turn() === matchPlayerColor,
   onMove: (f, t, d) => handleMatchPlayerMove(f, t, d)
 });
@@ -961,6 +981,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     btn.textContent = soundEnabled ? "🔊" : "🔇"; btn.classList.toggle("muted", !soundEnabled); if (soundEnabled) playSound("move");
   });
   document.getElementById("btn-eval-toggle").addEventListener("click", () => { forceShowEval = !forceShowEval; syncEvalBarVisibility(); });
+  document.getElementById("btn-train-moves-toggle").addEventListener("click", () => {
+    if (trainMode !== "classic") return;
+    showTrainLegalMoves = !showTrainLegalMoves;
+    syncMovesToggleUI();
+    trainBoardCtrl.render();
+  });
+  document.getElementById("btn-match-moves-toggle").addEventListener("click", () => {
+    showMatchLegalMoves = !showMatchLegalMoves;
+    syncMovesToggleUI();
+    matchBoardCtrl.render();
+  });
+
   document.getElementById("mode-classic").addEventListener("click", () => setTrainMode("classic"));
   document.getElementById("mode-survival").addEventListener("click", () => setTrainMode("survival"));
   document.getElementById("mode-exam").addEventListener("click", () => setTrainMode("exam"));
@@ -980,7 +1012,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btn-chart-elo").addEventListener("click", () => switchChartMode("elo"));
   document.getElementById("btn-chart-notes").addEventListener("click", () => switchChartMode("notes"));
 
-  loadLocalV4Storage(); updateEloUI(); updateV4StatsUI(); updateScoreUI();
+  loadLocalV4Storage(); updateEloUI(); updateV4StatsUI(); updateScoreUI(); syncMovesToggleUI();
   await loadPuzzlesFile();
   recomputeUnlockedLevels(false); selectedLevel = maxUnlockedLevel;
   populateThemesForLevel(selectedLevel); renderLevelPanel(); loadNextPuzzle();
