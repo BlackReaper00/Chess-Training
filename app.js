@@ -78,12 +78,21 @@ let PUZZLES = [], exoHistory = [], selectedLevel = 1, maxUnlockedLevel = 1, curr
 let trainMode = "classic", survivalLives = 3, survivalScore = 0, survivalBest = 0, survivalUsedIds = new Set();
 let examResults = [], examPassedLevels = {}, openingMastery = {}, matchStats = { w: 0, d: 0, l: 0 };
 
+const sysHealth = { puzzles: "loading", sf: "loading", sheet: "loading", puzzlesCount: 0 };
+function updateSysStatusDot() {
+  const dot = document.getElementById("sys-status-dot");
+  if (!dot) return;
+  const hasErr = sysHealth.puzzles === "err" || sysHealth.sf === "err" || sysHealth.sheet === "err";
+  const allOk = sysHealth.puzzles === "ok" && sysHealth.sf === "ok" && sysHealth.sheet === "ok";
+  dot.className = "sys-dot " + (hasErr ? "err" : (allOk ? "ok" : "loading"));
+  dot.title = `${sysHealth.puzzlesCount} puzzles (${sysHealth.puzzles}) • Stockfish (${sysHealth.sf}) • Google Sheet (${sysHealth.sheet})`;
+}
+
 function computeEloProgression(historyRows) {
   let elo = 600;
   const curve = [{ label: "Départ", elo: 600 }];
   historyRows.forEach((row, idx) => {
-    const puzzleElo = Number(row.Elo_Exo) || 600;
-    const note = Number(row.Note_Exo) || 0;
+    const puzzleElo = Number(row.Elo_Exo) || 600, note = Number(row.Note_Exo) || 0;
     const score = row.Reussi === "OUI" ? (note >= 18 ? 1.0 : note >= 14 ? 0.7 : 0.35) : 0;
     const expected = 1 / (1 + Math.pow(10, (puzzleElo - elo) / 400));
     elo = Math.max(300, Math.min(2800, Math.round(elo + 36 * (score - expected))));
@@ -94,7 +103,7 @@ function computeEloProgression(historyRows) {
 
 function updateEloUI() {
   currentTacticalElo = computeEloProgression(exoHistory).currentElo;
-  document.getElementById("elo-pill-header").textContent = `🏆 Elo ${currentTacticalElo}`;
+  document.getElementById("elo-pill-header").textContent = `🏆 ${currentTacticalElo}`;
   document.getElementById("stat-elo").textContent = currentTacticalElo;
 }
 
@@ -162,8 +171,7 @@ function renderArrowsSvg(svgEl, orientation, arrows) {
 }
 
 function createInteractiveBoard(boardId, arrowId, hooks) {
-  const board = document.getElementById(boardId);
-  const arrowSvg = document.getElementById(arrowId);
+  const board = document.getElementById(boardId), arrowSvg = document.getElementById(arrowId);
   const state = { selectedSq: null, legalMoves: [], lastMove: null, orientation: "w", highlights: new Map(), arrows: [], drag: null, rightStart: null };
 
   function render(animateFrom = null, animateTo = null, highlightStep = false) {
@@ -175,15 +183,12 @@ function createInteractiveBoard(boardId, arrowId, hooks) {
       if (fEl && tEl) { const r1 = fEl.getBoundingClientRect(), r2 = tEl.getBoundingClientRect(); dx = r1.left - r2.left; dy = r1.top - r2.top; }
     }
     board.innerHTML = "";
-    const files = "abcdefgh";
-    const ranks = state.orientation === "w" ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8];
-    const fileCols = state.orientation === "w" ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
+    const files = "abcdefgh", ranks = state.orientation === "w" ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8], fileCols = state.orientation === "w" ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
     const bottomRank = state.orientation === "w" ? 1 : 8, leftFile = state.orientation === "w" ? 0 : 7;
 
     for (const r of ranks) {
       for (const f of fileCols) {
-        const sqName = files[f] + r;
-        const sq = document.createElement("div");
+        const sqName = files[f] + r, sq = document.createElement("div");
         sq.className = "square " + ((r + f) % 2 !== 0 ? "dark" : "light");
         sq.dataset.sq = sqName;
         if (state.lastMove && (sqName === state.lastMove.from || sqName === state.lastMove.to)) sq.classList.add(highlightStep ? "solution-step" : "last-move");
@@ -194,10 +199,8 @@ function createInteractiveBoard(boardId, arrowId, hooks) {
 
         const piece = chess.get(sqName);
         if (piece) {
-          const span = document.createElement("span");
-          span.className = "piece";
-          const img = document.createElement("img");
-          img.className = "piece-img"; img.draggable = false;
+          const span = document.createElement("span"); span.className = "piece";
+          const img = document.createElement("img"); img.className = "piece-img"; img.draggable = false;
           img.src = PIECE_DATA_URIS[piece.color + piece.type];
           span.appendChild(img); sq.appendChild(span);
           if (animateTo === sqName && (dx !== 0 || dy !== 0)) {
@@ -241,8 +244,7 @@ function createInteractiveBoard(boardId, arrowId, hooks) {
       const sqRect = originSqEl ? originSqEl.getBoundingClientRect() : { width: 64, height: 64 };
       const originPiece = originSqEl ? originSqEl.querySelector(".piece") : null;
       if (originPiece) originPiece.classList.add("dragging-origin");
-      const ghost = document.createElement("div");
-      ghost.className = "drag-ghost";
+      const ghost = document.createElement("div"); ghost.className = "drag-ghost";
       ghost.style.width = `${Math.round(sqRect.width * 0.88)}px`; ghost.style.height = `${Math.round(sqRect.height * 0.88)}px`;
       const gImg = document.createElement("img"); gImg.className = "piece-img"; gImg.draggable = false;
       gImg.src = PIECE_DATA_URIS[ds.piece.color + ds.piece.type];
@@ -267,7 +269,6 @@ function createInteractiveBoard(boardId, arrowId, hooks) {
     if (e.button !== 0 || !state.drag) return;
     const ds = state.drag; state.drag = null;
     if (ds.ghostEl) ds.ghostEl.remove();
-
     if (ds.active && ds.fromSq) {
       const toSq = getSquareAtPoint(e.clientX, e.clientY, board);
       if (toSq && state.legalMoves.some(m => m.to === toSq)) {
@@ -309,8 +310,7 @@ function createEmptySessionStats() {
 let sessionStats = createEmptySessionStats();
 
 const trainBoardCtrl = createInteractiveBoard("board", "arrow-overlay", {
-  getGame: () => game,
-  getPlayerColor: () => playerColor,
+  getGame: () => game, getPlayerColor: () => playerColor,
   canInteract: () => !solvedCurrent && !showingSolution && !isAnimatingUndo && !isOpponentThinking && !(trainMode === "survival" && survivalLives <= 0),
   onInteractStart: () => { if (!timerRunning) startTimer(); },
   onMove: (f, t, d) => executePlayerMove(f, t, d)
@@ -363,13 +363,12 @@ document.addEventListener("visibilitychange", () => {
 
 let stockfish = null, sfReady = false;
 function initStockfish() {
-  const sfPill = document.getElementById("sf-status");
   try {
     const blob = new Blob([`importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');`], { type: "application/javascript" });
     stockfish = new Worker(URL.createObjectURL(blob));
     stockfish.onmessage = (e) => handleStockfishMessage(e.data);
     stockfish.postMessage("uci");
-  } catch { sfPill.textContent = "Stockfish indispo"; sfPill.className = "status-pill err"; }
+  } catch { sysHealth.sf = "err"; updateSysStatusDot(); }
 }
 function isEvalVisibleNow() { return forceShowEval || solvedCurrent || showingSolution; }
 function syncEvalBarVisibility() {
@@ -377,14 +376,13 @@ function syncEvalBarVisibility() {
   bar.classList.toggle("masked", !visible);
   if (visible) { document.getElementById("eval-fill").style.height = `${latestEvalPct}%`; document.getElementById("eval-text").textContent = latestEvalLabel; }
   else document.getElementById("eval-text").textContent = "?";
-  toggleBtn.textContent = forceShowEval ? "👁️ Eval visible" : "👁️ Eval masquée";
+  toggleBtn.textContent = forceShowEval ? "👁️ Visible" : "👁️ Eval";
   toggleBtn.classList.toggle("active", forceShowEval);
   const readout = document.getElementById("sf-bestmove");
-  if (!solvedCurrent && !showingSolution) readout.textContent = visible ? `Stockfish : ${latestEvalLabel}` : "Stockfish en veille (anti-spoiler)";
+  if (!solvedCurrent && !showingSolution) readout.textContent = visible ? `Stockfish : ${latestEvalLabel}` : "Stockfish prêt";
 }
 function handleStockfishMessage(line) {
-  const sfPill = document.getElementById("sf-status");
-  if (line === "uciok") { sfReady = true; sfPill.textContent = "Stockfish prêt ✓"; sfPill.className = "status-pill ok"; if (game) analyzePosition(game.fen(), false); return; }
+  if (line === "uciok") { sfReady = true; sysHealth.sf = "ok"; updateSysStatusDot(); if (game) analyzePosition(game.fen(), false); return; }
   if (line.startsWith("info") && line.includes("score")) {
     const mateMatch = line.match(/score mate (-?\d+)/), cpMatch = line.match(/score cp (-?\d+)/), fenTurn = currentAnalysisFen.split(" ")[1] === "b" ? -1 : 1;
     let pct = 50, label = "0.0";
@@ -400,7 +398,7 @@ function handleStockfishMessage(line) {
           const tmp = new Chess(currentAnalysisFen), rm = tmp.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || "q" });
           if (rm) {
             const fb = document.getElementById("feedback"); fb.className = "feedback err";
-            fb.innerHTML = `<strong>❌ Coup imprécis (${toFrenchSan(pendingRefutation.wrongSan)}).</strong> Échec n°${pendingRefutation.failNum} — Réfutation Stockfish : <strong>${toFrenchSan(rm.san)}</strong> (${refutationScoreLabel || "perdant"}) !`;
+            fb.innerHTML = `<strong>❌ Coup imprécis (${toFrenchSan(pendingRefutation.wrongSan)}).</strong> Échec n°${pendingRefutation.failNum} — Réfutation : <strong>${toFrenchSan(rm.san)}</strong> (${refutationScoreLabel || "perdant"})`;
           }
         } catch {}
       }
@@ -472,14 +470,20 @@ function recomputeUnlockedLevels(announce = true) {
   maxUnlockedLevel = unlocked;
   if (announce && maxUnlockedLevel > prevMax) {
     const newCfg = LEVELS_CONFIG.find(c => c.lvl === maxUnlockedLevel), alertBox = document.getElementById("level-unlock-msg");
-    alertBox.textContent = `🎉 FÉLICITATIONS ! Tu viens de débloquer le Palier ${newCfg.lvl} — ${newCfg.name} (${newCfg.eloRange} Elo) !`;
+    alertBox.textContent = `🎉 FÉLICITATIONS ! Palier ${newCfg.lvl} — ${newCfg.name} (${newCfg.eloRange} Elo) débloqué !`;
     alertBox.classList.remove("hidden"); playSound("success");
   }
 }
 function renderLevelPanel() {
   const st = getLevelStats(selectedLevel), cfg = st.cfg, totalInLvl = PUZZLES.filter(p => p.lvl === cfg.lvl).length;
-  document.getElementById("level-badge-title").textContent = `Palier ${cfg.lvl} — ${cfg.name}${examPassedLevels[cfg.lvl] ? " • 🎓 Examen validé" : ""}`;
-  document.getElementById("level-elo-range").textContent = `(${cfg.eloRange} Elo • Cible ${cfg.targetSec}s)`;
+  document.getElementById("level-badge-title").textContent = `Palier ${cfg.lvl} — ${cfg.name}${examPassedLevels[cfg.lvl] ? " • 🎓" : ""}`;
+  document.getElementById("level-elo-range").textContent = `(${cfg.eloRange} Elo)`;
+  const moyTxt = st.last20Count ? `${st.avgNote}/20` : `-/20`;
+  const perfTxt = st.last20Count ? `${st.perfectPct}%` : `-`;
+  document.getElementById("prog-summary-text").textContent =
+    `• ${st.uniqueSolved}/${cfg.minExos} exos (${totalInLvl} dispo) • Moy : ${moyTxt} (min ${cfg.minAvg}) • Sans faute : ${perfTxt} (min ${cfg.minPerfectPct}%)`;
+  document.getElementById("prog-exos-bar").style.width = `${Math.min(100, Math.round((st.uniqueSolved / cfg.minExos) * 100))}%`;
+
   const pillsWrap = document.getElementById("level-pills");
   pillsWrap.innerHTML = LEVELS_CONFIG.map(c => {
     const lvlSt = getLevelStats(c.lvl), isLocked = c.lvl > maxUnlockedLevel, isActive = c.lvl === selectedLevel;
@@ -498,12 +502,6 @@ function renderLevelPanel() {
       }
     });
   });
-  document.getElementById("prog-exos-text").textContent = `${st.uniqueSolved} / ${cfg.minExos} (${totalInLvl} dispo)`;
-  document.getElementById("prog-exos-bar").style.width = `${Math.min(100, Math.round((st.uniqueSolved / cfg.minExos) * 100))}%`;
-  document.getElementById("prog-note-text").textContent = st.last20Count ? `${st.avgNote} / 20 (min ${cfg.minAvg})` : `- / 20 (min ${cfg.minAvg})`;
-  document.getElementById("prog-note-bar").style.width = `${st.last20Count ? Math.min(100, Math.round((st.avgNote / cfg.minAvg) * 100)) : 0}%`;
-  document.getElementById("prog-perfect-text").textContent = st.last20Count ? `${st.perfectPct}% (min ${cfg.minPerfectPct}%)` : `- (min ${cfg.minPerfectPct}%)`;
-  document.getElementById("prog-perfect-bar").style.width = `${st.last20Count ? Math.min(100, Math.round((st.perfectPct / cfg.minPerfectPct) * 100)) : 0}%`;
   document.getElementById("stat-unlocked-lvl").textContent = `Niv. ${maxUnlockedLevel} / 7`;
 }
 
@@ -515,7 +513,10 @@ function getMistakePuzzleIdsForLevel(lvl) {
 function populateThemesForLevel(lvl) {
   const select = document.getElementById("theme-select"), currentVal = select.value;
   const themes = [...new Set(PUZZLES.filter(p => p.lvl === lvl).map(p => p.theme))].sort(), mistakeIds = getMistakePuzzleIdsForLevel(lvl);
-  select.innerHTML = `<option value="Mixte">Mixte (Tous les thèmes)</option><option value="__ERRORS__">🔁 Mes erreurs à réviser (${mistakeIds.size})</option>` + themes.map(t => `<option value="${t}">${t}</option>`).join("");
+  select.innerHTML =
+    `<option value="Mixte">Thème : Mixte (Tous)</option>` +
+    `<option value="__ERRORS__">Thème : 🔁 Erreurs à réviser (${mistakeIds.size})</option>` +
+    themes.map(t => `<option value="${t}">Thème : ${t}</option>`).join("");
   select.value = (currentVal === "__ERRORS__" || themes.includes(currentVal)) ? currentVal : "Mixte";
 }
 
@@ -570,8 +571,8 @@ function loadNextPuzzle() {
   turnEl.textContent = playerColor === "w" ? "⚪ Trait aux Blancs" : "⚫ Trait aux Noirs"; turnEl.className = playerColor === "w" ? "turn-white" : "turn-black";
   document.getElementById("exo-tag").textContent = currentPuzzle.theme;
   document.getElementById("exo-elo-badge").textContent = `Elo ${currentPuzzle.elo}`;
-  document.getElementById("exo-title").textContent = totalPlayerMoves > 1 ? `Trouve la combinaison (${totalPlayerMoves} coups)` : "Trouve le meilleur coup";
-  document.getElementById("exo-desc").textContent = playerColor === "w" ? "Tu joues les Blancs. Glisse/clique ta pièce (clic droit = flèches)." : "Tu joues les Noirs (échiquier retourné). Glisse/clique ta pièce (clic droit = flèches).";
+  document.getElementById("exo-title").textContent = totalPlayerMoves > 1 ? `Combinaison en ${totalPlayerMoves} coups` : "Trouve le meilleur coup";
+  document.getElementById("exo-desc").textContent = playerColor === "w" ? "Blancs à jouer" : "Noirs à jouer (échiquier retourné)";
 
   const hintBtn = document.getElementById("btn-hint"); hintBtn.disabled = !allowHintNow; hintBtn.textContent = allowHintNow ? "💡 Indice" : "🔒 Sans indice";
   document.getElementById("feedback").className = "feedback hidden";
@@ -622,7 +623,7 @@ function executePlayerMove(fromSq, toSq, fromDrag = false) {
     sessionStats.erreurs.push({ id_exo: currentPuzzle.id, niveau: currentPuzzle.lvl, theme: currentPuzzle.theme, elo_exo: currentPuzzle.elo, type: "ECHEC_TENTATIVE", temps_sec: getElapsedSec(), coup_joue: `${fromSq}-${toSq}`, meilleur_coup: `${expectedUci.slice(0, 2)}-${expectedUci.slice(2, 4)}`, indice_utilise: currentHintUsed });
     setTimeout(() => playSound("error"), 120);
     const targetEl = trainBoardCtrl.board.querySelector(`[data-sq="${toSq}"]`); if (targetEl) targetEl.classList.add("wrong");
-    fb.className = "feedback err"; fb.innerHTML = `<strong>❌ Coup imprécis (${toFrenchSan(move.san)}).</strong> Échec n°${currentFails} — calcul de la réfutation...`;
+    fb.className = "feedback err"; fb.innerHTML = `<strong>❌ Coup imprécis (${toFrenchSan(move.san)}).</strong> Échec n°${currentFails} — calcul...`;
     updateCurrentAttemptsBadge();
     isAnimatingUndo = true;
     setTimeout(() => { game.undo(); trainBoardCtrl.state.lastMove = opponentLastMove ? { ...opponentLastMove } : null; isAnimatingUndo = false; trainBoardCtrl.render(toSq, fromSq); analyzePosition(game.fen(), false); }, 800);
@@ -634,7 +635,7 @@ function handleSurvivalMistake(wrongSan) {
   survivalLives = Math.max(0, survivalLives - 1); updateSurvivalBanner(); showingSolution = true; pauseTimer(); syncEvalBarVisibility(); playSound("error");
   const fb = document.getElementById("feedback");
   if (survivalLives <= 0) {
-    fb.className = "feedback err"; fb.innerHTML = `<strong>💀 Fin de Survie (${wrongSan}) !</strong> Score final : <strong>${survivalScore}</strong> (Record : ${survivalBest}).`;
+    fb.className = "feedback err"; fb.innerHTML = `<strong>💀 Fin de Survie (${wrongSan}) !</strong> Score : <strong>${survivalScore}</strong> (Record : ${survivalBest}).`;
     document.getElementById("btn-next").textContent = "🔄 Rejouer Survie";
   } else {
     fb.className = "feedback err"; fb.innerHTML = `<strong>❌ Raté (${wrongSan}) ! -1 ❤️</strong> — Solution : <span id="sol-san-seq">...</span>`;
@@ -653,7 +654,7 @@ function finishPuzzleSuccess(lastPlayerMove, toSq) {
 
   if (trainMode === "survival") {
     survivalScore++; if (survivalScore > survivalBest) { survivalBest = survivalScore; localStorage.setItem("chess_v4_survival_best", String(survivalBest)); updateV4StatsUI(); }
-    updateSurvivalBanner(); fb.className = "feedback ok"; fb.innerHTML = `<strong>🔥 Bien joué (${toFrenchSan(lastPlayerMove.san)}) !</strong> Série Survie : <strong>${survivalScore}</strong> (Elo ${currentPuzzle.elo})`;
+    updateSurvivalBanner(); fb.className = "feedback ok"; fb.innerHTML = `<strong>🔥 Bien joué (${toFrenchSan(lastPlayerMove.san)}) !</strong> Série : <strong>${survivalScore}</strong> (Elo ${currentPuzzle.elo})`;
     document.getElementById("sf-bestmove").textContent = `Eval : ${latestEvalLabel}`; return;
   }
 
@@ -673,14 +674,14 @@ function finishPuzzleSuccess(lastPlayerMove, toSq) {
       const finalAvg = Math.round((examResults.reduce((a, b) => a + b, 0) / 10) * 10) / 10, passed = finalAvg >= 16;
       if (passed) { examPassedLevels[selectedLevel] = finalAvg; localStorage.setItem("chess_v4_exams", JSON.stringify(examPassedLevels)); }
       fb.className = `feedback ${passed ? "ok" : "err"}`;
-      fb.innerHTML = passed ? `<strong>🎓 EXAMEN RÉUSSI (${finalAvg} / 20) !</strong> Palier ${selectedLevel} validé !` : `<strong>🎓 Examen terminé : ${finalAvg} / 20</strong> (il faut 16/20 minimum — réessaie !) `;
+      fb.innerHTML = passed ? `<strong>🎓 EXAMEN RÉUSSI (${finalAvg} / 20) !</strong> Palier ${selectedLevel} validé !` : `<strong>🎓 Examen terminé : ${finalAvg} / 20</strong> (min 16/20 — réessaie !)`;
       nextBtn.textContent = "🔄 Nouvel Examen";
     } else { fb.className = "feedback ok"; fb.innerHTML = `<strong>✅ Examen ${examResults.length}/10 : ${noteExo} / 20 (${deltaStr})</strong>`; }
   } else {
-    fb.className = "feedback ok"; fb.innerHTML = `<strong>✅ Bravo (${toFrenchSan(lastPlayerMove.san)}) ! Note : ${noteExo} / 20 (${deltaStr})</strong><br><em>${currentFails} échec • ${elapsed}s • Puzzle Elo ${currentPuzzle.elo}</em>`;
+    fb.className = "feedback ok"; fb.innerHTML = `<strong>✅ Bravo (${toFrenchSan(lastPlayerMove.san)}) ! ${noteExo} / 20 (${deltaStr})</strong><br><em>${currentFails} échec • ${elapsed}s • Elo ${currentPuzzle.elo}</em>`;
   }
 
-  document.getElementById("sf-bestmove").textContent = `Eval : ${latestEvalLabel} • Validé`;
+  document.getElementById("sf-bestmove").textContent = `Eval : ${latestEvalLabel}`;
   logExoToSheet(true, elapsed, playedStr, noteExo, solutionStr);
   populateThemesForLevel(selectedLevel); recomputeUnlockedLevels(true); renderLevelPanel(); updateScoreUI();
 }
@@ -717,7 +718,7 @@ function triggerAbandonWithSolution() {
   document.getElementById("btn-hint").disabled = true;
   const nextBtn = document.getElementById("btn-next"); nextBtn.textContent = "Suivant ➔"; nextBtn.className = "btn primary";
   const fb = document.getElementById("feedback"); fb.className = "feedback err"; fb.innerHTML = `<strong>⏭️ Abandon (0 / 20 • ${deltaStr}) — Solution :</strong> <span id="sol-san-seq">...</span>`;
-  document.getElementById("sf-bestmove").textContent = "Solution en cours d'animation...";
+  document.getElementById("sf-bestmove").textContent = "Solution...";
   animateSolutionRemaining();
 }
 
@@ -729,7 +730,7 @@ function showHint() {
   const expectedUci = currentPuzzle.moves[currentMoveIndex], fromSq = expectedUci.slice(0, 2);
   trainBoardCtrl.state.selectedSq = fromSq; trainBoardCtrl.state.legalMoves = game.moves({ square: fromSq, verbose: true }); trainBoardCtrl.render();
   const fromEl = trainBoardCtrl.board.querySelector(`[data-sq="${fromSq}"]`); if (fromEl) fromEl.classList.add("hint");
-  const fb = document.getElementById("feedback"); fb.className = "feedback ok"; fb.textContent = `💡 Indice (-6 pts sur la note) : regarde les coups de la pièce en ${fromSq}.`;
+  const fb = document.getElementById("feedback"); fb.className = "feedback ok"; fb.textContent = `💡 Indice (-6 pts) : regarde la pièce en ${fromSq}.`;
 }
 
 function updateScoreUI() {
@@ -737,9 +738,14 @@ function updateScoreUI() {
   const avgNote = sessionStats.notes.length ? (sessionStats.notes.reduce((a, b) => a + b, 0) / sessionStats.notes.length).toFixed(1) : "-";
   document.getElementById("session-note-val").textContent = `${avgNote} / 20`;
   document.getElementById("streak-val").textContent = `${sessionStats.streak} 🔥`;
-  document.getElementById("sum-fails").textContent = sessionStats.totalFailsAll;
-  document.getElementById("sum-abandons").textContent = sessionStats.abandons;
-  document.getElementById("sum-hints").textContent = sessionStats.hintsUsed;
+
+  const f = sessionStats.totalFailsAll, a = sessionStats.abandons, h = sessionStats.hintsUsed;
+  document.getElementById("session-mini-line").textContent =
+    `Session : ${f} échec${f > 1 ? "s" : ""} • ${a} abandon${a > 1 ? "s" : ""} • ${h} indice${h > 1 ? "s" : ""}`;
+
+  const saveBtn = document.getElementById("btn-save-session");
+  saveBtn.className = `btn ${sessionStats.exosDone > 0 ? "success" : "save-idle"} full`;
+
   const recap = document.getElementById("coach-session-recap"), activeStats = sessionStats.exosDone > 0 ? sessionStats : (lastSavedSessionForCoach || sessionStats);
   if (activeStats.exosDone === 0 && activeStats.totalFailsAll === 0) recap.textContent = "Aucun exercice terminé pour le moment.";
   else {
@@ -925,7 +931,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   setupTabs(); initStockfish();
   document.getElementById("btn-sound").addEventListener("click", () => {
     soundEnabled = !soundEnabled; const btn = document.getElementById("btn-sound");
-    btn.textContent = soundEnabled ? "🔊 Son" : "🔇 Muet"; btn.classList.toggle("muted", !soundEnabled); if (soundEnabled) playSound("move");
+    btn.textContent = soundEnabled ? "🔊" : "🔇"; btn.classList.toggle("muted", !soundEnabled); if (soundEnabled) playSound("move");
   });
   document.getElementById("btn-eval-toggle").addEventListener("click", () => { forceShowEval = !forceShowEval; syncEvalBarVisibility(); });
   document.getElementById("mode-classic").addEventListener("click", () => setTrainMode("classic"));
@@ -947,7 +953,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btn-chart-elo").addEventListener("click", () => switchChartMode("elo"));
   document.getElementById("btn-chart-notes").addEventListener("click", () => switchChartMode("notes"));
 
-  loadLocalV4Storage(); updateEloUI(); updateV4StatsUI();
+  loadLocalV4Storage(); updateEloUI(); updateV4StatsUI(); updateScoreUI();
   await loadPuzzlesFile();
   recomputeUnlockedLevels(false); selectedLevel = maxUnlockedLevel;
   populateThemesForLevel(selectedLevel); renderLevelPanel(); loadNextPuzzle();
@@ -975,21 +981,19 @@ function switchChartMode(mode) {
 }
 
 async function loadPuzzlesFile() {
-  const pill = document.getElementById("puzzles-status");
   try {
     let res = await fetch("Puzzles.json?v=1"); if (!res.ok) res = await fetch("puzzles.json?v=1");
     if (!res.ok) throw new Error();
     const data = await res.json(); if (!Array.isArray(data) || !data.length) throw new Error();
-    PUZZLES = data; pill.textContent = `${PUZZLES.length} puzzles ✓`; pill.className = "status-pill ok";
-  } catch { PUZZLES = FALLBACK_PUZZLES; pill.textContent = "Puzzles secours"; pill.className = "status-pill err"; }
+    PUZZLES = data; sysHealth.puzzles = "ok"; sysHealth.puzzlesCount = PUZZLES.length; updateSysStatusDot();
+  } catch { PUZZLES = FALLBACK_PUZZLES; sysHealth.puzzles = "err"; sysHealth.puzzlesCount = PUZZLES.length; updateSysStatusDot(); }
 }
 
 async function fetchSheetData() {
-  const pill = document.getElementById("api-status");
   try {
     const res = await fetch(API_URL), data = await res.json();
     if (data.status === "ok") {
-      pill.textContent = "Sheet connecté ✓"; pill.className = "status-pill ok";
+      sysHealth.sheet = "ok"; updateSysStatusDot();
       if (Array.isArray(data.derniers_exos) && (data.derniers_exos.length > 0 || sessionStats.exosDone === 0)) {
         exoHistory = data.derniers_exos; saveLocalHistoryCache(); updateEloUI();
         populateThemesForLevel(selectedLevel); recomputeUnlockedLevels(false); renderLevelPanel();
@@ -998,7 +1002,7 @@ async function fetchSheetData() {
       renderStats(cachedSessions); renderLevelBreakdown(); renderThemeBreakdown(exoHistory); renderBilans(data.bilans || []);
     }
   } catch {
-    pill.textContent = "Erreur connexion"; pill.className = "status-pill err";
+    sysHealth.sheet = "err"; updateSysStatusDot();
     updateEloUI(); renderChart(); renderLevelBreakdown(); renderThemeBreakdown(exoHistory);
   }
 }
