@@ -1049,9 +1049,27 @@ function renderStats(sessions) {
 function renderChart() {
   const ctx = document.getElementById("progressChart").getContext("2d");
   if (chartInstance) chartInstance.destroy();
+  const gridColor = "rgba(148, 163, 184, 0.08)";
   if (chartMode === "elo") {
     const sliced = computeEloProgression(exoHistory).curve.slice(-60);
-    chartInstance = new Chart(ctx, { type: "line", data: { labels: sliced.map(p => p.label), datasets: [{ label: "Elo Tactique", data: sliced.map(p => p.elo), borderColor: "#3b82f6", backgroundColor: "rgba(59,130,246,0.14)", fill: true, tension: 0.25 }] }, options: { scales: { y: { beginAtZero: false } } } });
+    chartInstance = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: sliced.map(p => p.label),
+        datasets: [{
+          label: "Elo Tactique", data: sliced.map(p => p.elo),
+          borderColor: "#3b82f6", backgroundColor: "rgba(59,130,246,0.14)",
+          fill: true, tension: 0.25, pointRadius: 3
+        }]
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: "#94a3b8" }, grid: { color: gridColor } },
+          y: { beginAtZero: false, ticks: { color: "#94a3b8" }, grid: { color: gridColor } }
+        }
+      }
+    });
   } else {
     chartInstance = new Chart(ctx, {
       type: "line",
@@ -1062,7 +1080,13 @@ function renderChart() {
           { label: "Précision sans faute (%)", data: cachedSessions.map(s => Number(s.Precision_Pct || 0)), borderColor: "#10b981", backgroundColor: "rgba(16,185,129,0.10)", fill: false, tension: 0.3 }
         ]
       },
-      options: { scales: { y: { min: 0, max: 100 } } }
+      options: {
+        plugins: { legend: { labels: { color: "#cbd5e1", usePointStyle: true, boxWidth: 8, boxHeight: 8 } } },
+        scales: {
+          x: { ticks: { color: "#94a3b8" }, grid: { color: gridColor } },
+          y: { min: 0, max: 100, ticks: { color: "#94a3b8" }, grid: { color: gridColor } }
+        }
+      }
     });
   }
 }
