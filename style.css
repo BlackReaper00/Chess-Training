@@ -147,7 +147,6 @@ body {
 }
 
 .board-wrapper {
-  flex: 1;
   display: flex;
   gap: 12px;
   align-items: stretch;
@@ -179,6 +178,11 @@ body {
   border-radius: 8px;
   overflow: hidden;
   border: 3px solid var(--card-2);
+  flex-shrink: 0;
+}
+#tab-match .board-stage,
+#tab-openings .board-stage {
+  width: min(calc(100% - 16px), calc(100vh - 180px), 620px);
 }
 
 .chessboard {
@@ -273,7 +277,8 @@ select {
 .btn { border: none; padding: 11px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
 .btn.small-btn { padding: 8px 12px; font-size: 0.82rem; flex: none; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn.primary { background: #3b82f6; color: #fff; flex: 1; }
+.btn.primary { background: #3b82f6; color: #fff; }
+.btn-group .btn.primary { flex: 1; }
 .btn.secondary { background: var(--card-2); color: var(--text); border: 1px solid #334155; }
 .btn.warn { background: #131c31; color: #fcd34d; border: 1px solid #92400e; }
 .btn.success { background: var(--accent); color: #052e16; }
@@ -317,7 +322,7 @@ select {
 
 .match-moves-box {
   flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
-  display: flex; flex-direction: column; min-height: 120px; max-height: 210px;
+  display: flex; flex-direction: column; min-height: 180px;
 }
 .moves-scroll {
   flex: 1; overflow-y: auto; font-family: monospace; font-size: 0.84rem;
@@ -351,5 +356,7 @@ select {
 @media (max-width: 900px) {
   .train-layout { grid-template-columns: 1fr; }
   .stats-grid, .stats-grid-4, .level-bars, .openings-grid, .match-setup-grid { grid-template-columns: 1fr; }
-  .board-stage { width: min(calc(100% - 40px), 480px); }
+  .board-stage,
+  #tab-match .board-stage,
+  #tab-openings .board-stage { width: min(calc(100% - 40px), 480px); }
 }
