@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chess Training — Programme Progressif</title>
+  <title>Chess Training — Programme Complet V4</title>
   <link rel="icon" type="image/png" href="icon.png?v=2" />
-  <link rel="stylesheet" href="style.css?v=12" />
+  <link rel="stylesheet" href="style.css?v=13" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 </head>
@@ -13,10 +13,12 @@
   <header class="topbar">
     <div class="brand">
       <img src="icon.png" alt="Logo Chess Training" class="brand-icon" />
-      Chess Training <span class="badge">V3.3</span>
+      Chess Training <span class="badge">V4</span>
     </div>
     <nav class="nav-tabs">
       <button class="tab-btn active" data-tab="train">Entraînement</button>
+      <button class="tab-btn" data-tab="openings">Ouvertures</button>
+      <button class="tab-btn" data-tab="match">Match IA</button>
       <button class="tab-btn" data-tab="stats">Courbe & Stats</button>
       <button class="tab-btn" data-tab="coach">Coach Gemini</button>
     </nav>
@@ -90,7 +92,19 @@
         </div>
 
         <div class="control-card">
-          <div class="theme-row">
+          <div class="mode-pills">
+            <button id="mode-classic" class="mode-btn active">🎯 Libre</button>
+            <button id="mode-survival" class="mode-btn">🔥 Survie (3 vies)</button>
+            <button id="mode-exam" class="mode-btn">🎓 Examen (10)</button>
+          </div>
+
+          <div id="survival-banner" class="survival-banner hidden">
+            <span id="survival-lives">❤️❤️❤️</span>
+            <span id="survival-score">Score : 0</span>
+            <span id="survival-best">Record : 0</span>
+          </div>
+
+          <div id="theme-row-wrap" class="theme-row">
             <label for="theme-select">Thème :</label>
             <select id="theme-select">
               <option value="Mixte">Mixte (Tous les thèmes)</option>
@@ -148,11 +162,126 @@
       </div>
     </section>
 
-    <!-- ONGLET 2 : COURBE & STATS -->
+    <!-- ONGLET 2 : OUVERTURES -->
+    <section id="tab-openings" class="tab-panel">
+      <div class="train-layout">
+        <div class="board-card">
+          <div class="board-wrapper">
+            <div class="board-stage">
+              <div id="op-board" class="chessboard"></div>
+              <svg id="op-arrow-overlay" class="arrow-overlay" viewBox="0 0 800 800"></svg>
+            </div>
+          </div>
+          <div class="board-footer">
+            <span id="op-turn-indicator">Trait aux Blancs</span>
+            <span id="op-step-readout" class="sf-readout">Coup 1</span>
+          </div>
+        </div>
+
+        <div class="control-card">
+          <div class="opening-list-box">
+            <div class="summary-title">Répertoire (Blancs & Noirs)</div>
+            <div id="openings-list" class="openings-grid"></div>
+          </div>
+
+          <div class="mission-box">
+            <div class="mission-top">
+              <span id="op-color-badge" class="tag">Blancs</span>
+              <span id="op-mastery-badge" class="elo-pill">0 / 3</span>
+              <span id="op-progress-text" class="attempts-badge">Étape 0</span>
+            </div>
+            <h2 id="op-title">Partie Italienne</h2>
+            <p id="op-desc">Joue les coups de la théorie pour maîtriser l'ouverture.</p>
+          </div>
+
+          <div id="op-feedback" class="feedback hidden"></div>
+
+          <div class="btn-group">
+            <button id="btn-op-hint" class="btn secondary">💡 Voir le coup</button>
+            <button id="btn-op-restart" class="btn primary">🔄 Recommencer la ligne</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ONGLET 3 : MATCH IA -->
+    <section id="tab-match" class="tab-panel">
+      <div class="train-layout">
+        <div class="board-card">
+          <div class="board-wrapper">
+            <div class="board-stage">
+              <div id="match-board" class="chessboard"></div>
+              <svg id="match-arrow-overlay" class="arrow-overlay" viewBox="0 0 800 800"></svg>
+            </div>
+          </div>
+          <div class="board-footer">
+            <span id="match-turn-indicator">Trait aux Blancs</span>
+            <span id="match-status-readout" class="sf-readout">Prêt à jouer</span>
+          </div>
+        </div>
+
+        <div class="control-card">
+          <div class="match-setup-grid">
+            <div class="setup-field">
+              <label for="match-lvl-select">Niveau IA</label>
+              <select id="match-lvl-select">
+                <option value="1">Niv.1 (~600 Elo)</option>
+                <option value="2">Niv.2 (~900 Elo)</option>
+                <option value="3">Niv.3 (~1150 Elo)</option>
+                <option value="4">Niv.4 (~1450 Elo)</option>
+                <option value="5">Niv.5 (~1750 Elo)</option>
+                <option value="6">Niv.6 (~2050 Elo)</option>
+                <option value="7">Niv.7 (Maître 2300+)</option>
+              </select>
+            </div>
+            <div class="setup-field">
+              <label for="match-color-select">Camp</label>
+              <select id="match-color-select">
+                <option value="w">⚪ Blancs</option>
+                <option value="b">⚫ Noirs</option>
+                <option value="rand">🎲 Aléatoire</option>
+              </select>
+            </div>
+            <div class="setup-field">
+              <label for="match-start-select">Position</label>
+              <select id="match-start-select">
+                <option value="standard">♟️ Partie complète</option>
+                <option value="endgame_kp">🏁 Finale Pions</option>
+                <option value="endgame_rp">♜ Finale Tours</option>
+                <option value="tactical_mid">⚔️ Milieu de jeu</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="btn-match-new" class="btn primary">⚔️ Nouvelle Partie</button>
+
+          <div class="match-moves-box">
+            <div class="summary-title">Coups de la partie</div>
+            <div id="match-moves-list" class="moves-scroll">Aucun coup joué.</div>
+          </div>
+
+          <div id="match-feedback" class="feedback hidden"></div>
+
+          <div class="btn-group">
+            <button id="btn-match-undo" class="btn secondary">↩️ Annuler</button>
+            <button id="btn-match-resign" class="btn warn">🏳️ Abandonner</button>
+          </div>
+
+          <button id="btn-match-analyze" class="btn success full">✨ Analyser la partie avec Coach Gemini</button>
+          <div id="match-gemini-box" class="gemini-box hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ONGLET 4 : COURBE & STATS -->
     <section id="tab-stats" class="tab-panel">
-      <div class="stats-grid stats-grid-5">
+      <div class="stats-grid stats-grid-4">
         <div class="stat-card"><span>Elo Tactique</span><strong id="stat-elo">600</strong></div>
         <div class="stat-card"><span>Palier débloqué</span><strong id="stat-unlocked-lvl">Niv. 1 / 7</strong></div>
+        <div class="stat-card"><span>Record Survie</span><strong id="stat-survival-best">0</strong></div>
+        <div class="stat-card"><span>Matchs IA (V/N/D)</span><strong id="stat-match-record">0 / 0 / 0</strong></div>
+      </div>
+      <div class="stats-grid" style="margin-bottom: 20px;">
         <div class="stat-card"><span>Sessions jouées</span><strong id="stat-sessions">-</strong></div>
         <div class="stat-card"><span>Précision sans faute</span><strong id="stat-precision">-</strong></div>
         <div class="stat-card"><span>Note moyenne</span><strong id="stat-note">-</strong></div>
@@ -181,7 +310,7 @@
       </div>
     </section>
 
-    <!-- ONGLET 3 : COACH GEMINI -->
+    <!-- ONGLET 5 : COACH GEMINI -->
     <section id="tab-coach" class="tab-panel">
       <div class="coach-card">
         <h2>🤖 Coach IA Gemini</h2>
@@ -198,6 +327,6 @@
     </section>
   </main>
 
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
