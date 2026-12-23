@@ -170,7 +170,6 @@ body {
   font-size: 0.85rem;
 }
 
-/* S'adapte proprement à la hauteur Chromebook et grand écran sans couper le bas */
 .board-stage {
   position: relative;
   width: min(calc(100% - 40px), calc(100vh - 285px), 600px);
@@ -214,27 +213,36 @@ body {
 .square.wrong { background: #f87171 !important; }
 .square.hint { box-shadow: inset 0 0 0 4px var(--warn); }
 
-/* PIÈCES UNICODE NETTES & CONTRASTÉES */
+/* PIÈCES IMG SVG STAUNTON */
 .piece {
-  font-size: clamp(24px, min(4.6vw, 5.2vh), 52px);
-  line-height: 1;
+  width: 86%;
+  height: 86%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   z-index: 2;
   pointer-events: none;
   will-change: transform;
 }
-.piece.white { color: #ffffff; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.9), 0 0 2px #000; }
-.piece.black { color: #111827; text-shadow: 0 1px 2px rgba(255, 255, 255, 0.45); }
+.piece-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.32));
+}
 .piece.dragging-origin { opacity: 0.22; }
 
 .drag-ghost {
   position: fixed;
   pointer-events: none;
   z-index: 9999;
-  transform: translate(-50%, -50%) scale(1.14);
+  transform: translate(-50%, -50%) scale(1.12);
   display: flex;
   align-items: center;
   justify-content: center;
-  line-height: 1;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.55));
 }
 
 .coord-file { position: absolute; bottom: 2px; right: 4px; font-size: 0.62rem; opacity: 0.72; font-weight: 700; pointer-events: none; z-index: 3; }
