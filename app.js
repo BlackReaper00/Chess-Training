@@ -425,6 +425,7 @@ function recomputeUnlockedLevels(announce = true) {
 function renderLevelPanel() {
   const st = getLevelStats(selectedLevel);
   const cfg = st.cfg;
+  const totalInLvl = PUZZLES.filter(p => p.lvl === cfg.lvl).length;
 
   document.getElementById("level-badge-title").textContent = `Palier ${cfg.lvl} — ${cfg.name}`;
   document.getElementById("level-elo-range").textContent = `(${cfg.eloRange} Elo • Temps cible ${cfg.targetSec}s)`;
@@ -457,7 +458,7 @@ function renderLevelPanel() {
   });
 
   const exosPct = Math.min(100, Math.round((st.uniqueSolved / cfg.minExos) * 100));
-  document.getElementById("prog-exos-text").textContent = `${st.uniqueSolved} / ${cfg.minExos}`;
+  document.getElementById("prog-exos-text").textContent = `${st.uniqueSolved} / ${cfg.minExos} requis (${totalInLvl} dispo)`;
   document.getElementById("prog-exos-bar").style.width = `${exosPct}%`;
 
   const notePct = st.last20Count ? Math.min(100, Math.round((st.avgNote / cfg.minAvg) * 100)) : 0;
@@ -489,7 +490,6 @@ function pickSmartPuzzle() {
 
   const candidates = pool.length > 1 && currentPuzzle ? pool.filter(p => p.id !== currentPuzzle.id) : pool;
 
-  // Construire l'historique par ID d'exo
   const lastResultById = {};
   exoHistory.forEach(e => {
     lastResultById[e.Id_Exo] = e;
@@ -510,7 +510,6 @@ function pickSmartPuzzle() {
     return unseenList[Math.floor(Math.random() * unseenList.length)];
   }
 
-  // Priorité 3 : aléatoire dans le reste
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
@@ -621,7 +620,6 @@ function renderBoard(animateFrom = null, animateTo = null) {
     for (const f of fileCols) {
       const sqName = files[f] + r;
       const sq = document.createElement("div");
-      // Vraie couleur des cases : a1 (r=1, f=0 -> 1+0=1) est foncée
       sq.className = "square " + ((r + f) % 2 !== 0 ? "dark" : "light");
       sq.dataset.sq = sqName;
 
@@ -732,11 +730,9 @@ function executePlayerMove(fromSq, toSq) {
   if (isCorrect) {
     currentMoveIndex++;
 
-    // Cas 1 : Fin de la combinaison (ou mat immédiat)
     if (isCheckmate || currentMoveIndex >= currentPuzzle.moves.length) {
       finishPuzzleSuccess(move, toSq);
     } else {
-      // Cas 2 : Il reste des coups, l'adversaire répond automatiquement
       fb.className = "feedback ok";
       fb.innerHTML = `<strong>👍 Bon coup (${move.san}) !</strong> L'adversaire répond, trouve la suite...`;
       isOpponentThinking = true;
@@ -978,7 +974,7 @@ async function fetchSheetData() {
       pill.textContent = "Sheet connecté ✓";
       pill.className = "status-pill ok";
 
-      if (Array.isArray(data.derniers_exos) && data.derniers_exos.length > 0) {
+      if (Array.isArray(data.derniers_exos) && (data.derniers_exos.length > 0 || sessionStats.exosDone === 0)) {
         exoHistory = data.derniers_exos;
         saveLocalHistoryCache();
         recomputeUnlockedLevels(false);
@@ -1170,13 +1166,14 @@ function renderLevelBreakdown() {
   const container = document.getElementById("level-breakdown");
   container.innerHTML = LEVELS_CONFIG.map(cfg => {
     const st = getLevelStats(cfg.lvl);
+    const totalInLvl = PUZZLES.filter(p => p.lvl === cfg.lvl).length;
     const pct = Math.min(100, Math.round((st.uniqueSolved / cfg.minExos) * 100));
     const badge = cfg.lvl > maxUnlockedLevel ? "🔒 Verrouillé" : (st.completed ? "✅ Validé" : "🔓 En cours");
     return `
       <div class="theme-stat-row">
         <div class="theme-stat-top">
           <span><strong>Niv.${cfg.lvl} — ${cfg.name}</strong> (${cfg.eloRange}) • ${badge}</span>
-          <span>${st.uniqueSolved}/${cfg.minExos} exos • Moy: ${st.last20Count ? st.avgNote + "/20" : "-"} • Sans faute: ${st.last20Count ? st.perfectPct + "%" : "-"}</span>
+          <span>${st.uniqueSolved}/${cfg.minExos} requis (${totalInLvl} dispo) • Moy: ${st.last20Count ? st.avgNote + "/20" : "-"} • Sans faute: ${st.last20Count ? st.perfectPct + "%" : "-"}</span>
         </div>
         <div class="progress-track"><div class="progress-fill blue" style="width:${pct}%"></div></div>
       </div>
