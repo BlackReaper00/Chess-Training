@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chess Training — V5</title>
   <link rel="icon" type="image/png" href="icon.png?v=2" />
-  <link rel="stylesheet" href="style.css?v=15" />
+  <link rel="stylesheet" href="style.css?v=16" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 </head>
@@ -64,6 +64,7 @@
             <span id="turn-indicator">Trait aux Blancs</span>
             <span id="sf-bestmove" class="sf-readout">Stockfish prêt</span>
             <div class="footer-right">
+              <button id="btn-train-moves-toggle" class="eval-toggle-btn" title="Afficher/masquer les cases de destination">🎯 Masqués</button>
               <button id="btn-eval-toggle" class="eval-toggle-btn" title="Afficher/masquer l'évaluation">👁️ Eval</button>
               <span id="timer">00:00</span>
             </div>
@@ -156,7 +157,7 @@
 
           <div id="op-feedback" class="feedback hidden"></div>
 
-          <div class="btn-group" style="margin-top: auto;">
+          <div class="btn-group equal" style="margin-top: auto;">
             <button id="btn-op-hint" class="btn secondary">💡 Voir le coup</button>
             <button id="btn-op-restart" class="btn primary">🔄 Recommencer</button>
           </div>
@@ -177,6 +178,9 @@
           <div class="board-footer">
             <span id="match-turn-indicator">Trait aux Blancs</span>
             <span id="match-status-readout" class="sf-readout">Prêt à jouer</span>
+            <div class="footer-right">
+              <button id="btn-match-moves-toggle" class="eval-toggle-btn active" title="Afficher/masquer les cases de destination">🎯 Coups</button>
+            </div>
           </div>
         </div>
 
@@ -191,7 +195,7 @@
                 <option value="4">Niv.4 (~1450 Elo)</option>
                 <option value="5">Niv.5 (~1750 Elo)</option>
                 <option value="6">Niv.6 (~2050 Elo)</option>
-                <option value="7">Niv.7 (Maître 2300+)</option>
+                <option value="7">Niv.7 (Maître 2600+)</option>
               </select>
             </div>
             <div class="setup-field">
@@ -222,7 +226,7 @@
 
           <div id="match-feedback" class="feedback hidden"></div>
 
-          <div class="btn-group">
+          <div class="btn-group equal">
             <button id="btn-match-undo" class="btn secondary">↩️ Annuler</button>
             <button id="btn-match-resign" class="btn warn">🏳️ Abandonner</button>
           </div>
@@ -287,6 +291,6 @@
     </section>
   </main>
 
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
