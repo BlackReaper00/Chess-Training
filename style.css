@@ -73,7 +73,6 @@ body {
   flex: 1; display: flex; flex-direction: column; gap: 12px;
 }
 
-/* BARRE DES 7 PALIERS ÉPURÉE (1 SEULE LIGNE) */
 .level-panel {
   background: var(--card); border: 1px solid var(--border); border-radius: 12px;
   padding: 10px 16px; display: flex; flex-direction: column; gap: 8px;
@@ -216,11 +215,12 @@ body {
   display: flex; justify-content: space-between; align-items: center;
   font-size: 0.84rem; color: var(--muted); gap: 8px; flex-wrap: wrap;
 }
-.footer-right { display: flex; align-items: center; gap: 10px; }
+.footer-right { display: flex; align-items: center; gap: 8px; }
 .eval-toggle-btn {
   background: var(--bg); color: var(--muted); border: 1px solid var(--border);
   padding: 4px 10px; border-radius: 99px; font-size: 0.74rem; cursor: pointer; font-weight: 600;
 }
+.eval-toggle-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .eval-toggle-btn.active { color: #38bdf8; border-color: #0284c7; }
 .turn-black { color: #cbd5e1; font-weight: 700; }
 .turn-white { color: #f8fafc; font-weight: 700; }
@@ -253,6 +253,7 @@ select:hover { border-color: #334155; }
 .hidden { display: none; }
 
 .btn-group { display: flex; gap: 8px; }
+.btn-group.equal .btn { flex: 1; }
 .btn { border: none; padding: 10px 14px; border-radius: 9px; cursor: pointer; font-weight: 600; font-size: 0.88rem; transition: all 0.15s ease; }
 .btn.small-btn { padding: 7px 11px; font-size: 0.8rem; flex: none; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
