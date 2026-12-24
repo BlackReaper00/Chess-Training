@@ -173,7 +173,25 @@ function renderArrowsSvg(svgEl, orientation, arrows) {
 
 function createInteractiveBoard(boardId, arrowId, hooks) {
   const board = document.getElementById(boardId), arrowSvg = document.getElementById(arrowId);
-  const state = { selectedSq: null, legalMoves: [], lastMove: null, orientation: "w", highlights: new Map(), arrows: [], drag: null, rightStart: null };
+  const state = { selectedSq: null, legalMoves: [], lastMove: null, orientation: "w", highlights: new Map(), arrows: [], drag: null, rightStart: null, rightHover: null, rightColor: "green" };
+
+  function clearRightPreview() {
+    board.querySelectorAll("[data-rp]").forEach(el => {
+      el.classList.remove(el.dataset.rp);
+      delete el.dataset.rp;
+    });
+  }
+
+  function applyRightPreview(sqName, color) {
+    clearRightPreview();
+    if (!sqName) return;
+    const cls = color === "red" ? "target-sq-red" : "target-sq-green";
+    const el = board.querySelector(`[data-sq="${sqName}"]`);
+    if (el && !el.classList.contains(cls)) {
+      el.classList.add(cls);
+      el.dataset.rp = cls;
+    }
+  }
 
   function render(animateFrom = null, animateTo = null, highlightStep = false) {
     const chess = hooks.getGame();
@@ -195,6 +213,8 @@ function createInteractiveBoard(boardId, arrowId, hooks) {
         sq.dataset.sq = sqName;
         if (state.lastMove && (sqName === state.lastMove.from || sqName === state.lastMove.to)) sq.classList.add(highlightStep ? "solution-step" : "last-move");
         if (state.highlights.has(sqName)) sq.classList.add(state.highlights.get(sqName) === "red" ? "user-hl-red" : "user-hl-green");
+        const arrowTarget = state.arrows.find(a => a.to === sqName);
+        if (arrowTarget) sq.classList.add(arrowTarget.color === "red" ? "target-sq-red" : "target-sq-green");
         if (state.selectedSq === sqName) sq.classList.add("selected");
         if (showDots) {
           const legalMatch = state.legalMoves.find(m => m.to === sqName);
@@ -224,20 +244,39 @@ function createInteractiveBoard(boardId, arrowId, hooks) {
   board.addEventListener("pointerdown", (e) => {
     const sqName = getSquareAtPoint(e.clientX, e.clientY, board);
     if (!sqName) return;
-    if (e.button === 2) { state.rightStart = sqName; return; }
+    if (e.button === 2) {
+      state.rightStart = sqName;
+      state.rightHover = sqName;
+      state.rightColor = e.shiftKey ? "red" : "green";
+      applyRightPreview(sqName, state.rightColor);
+      return;
+    }
     if (e.button !== 0) return;
     if (state.arrows.length || state.highlights.size) { state.arrows = []; state.highlights.clear(); render(); }
     if (!hooks.canInteract()) return;
     if (hooks.onInteractStart) hooks.onInteractStart();
     const chess = hooks.getGame(), playerCol = hooks.getPlayerColor(), piece = chess.get(sqName);
     if (piece && piece.color === playerCol && chess.turn() === playerCol) {
-      state.drag = { fromSq: sqName, piece, startX: e.clientX, startY: e.clientY, active: false, ghostEl: null };
+      state.drag = { fromSq: sqName, piece, startX: e.clientX, startY: e.clientY, active: false, ghostEl: null, hoverSq: null };
     } else {
-      state.drag = { fromSq: null, targetSq: sqName, startX: e.clientX, startY: e.clientY, active: false, ghostEl: null };
+      state.drag = { fromSq: null, targetSq: sqName, startX: e.clientX, startY: e.clientY, active: false, ghostEl: null, hoverSq: null };
     }
   });
 
   window.addEventListener("pointermove", (e) => {
+    if (state.rightStart) {
+      const hoverSq = getSquareAtPoint(e.clientX, e.clientY, board);
+      if (hoverSq !== state.rightHover) {
+        state.rightHover = hoverSq;
+        applyRightPreview(hoverSq, state.rightColor);
+        const preview = (hoverSq && hoverSq !== state.rightStart)
+          ? [...state.arrows, { from: state.rightStart, to: hoverSq, color: state.rightColor }]
+          : state.arrows;
+        renderArrowsSvg(arrowSvg, state.orientation, preview);
+      }
+      return;
+    }
+
     if (!state.drag || !state.drag.fromSq) return;
     const ds = state.drag, chess = hooks.getGame();
     if (!ds.active && Math.hypot(e.clientX - ds.startX, e.clientY - ds.startY) > 6) {
@@ -254,12 +293,24 @@ function createInteractiveBoard(boardId, arrowId, hooks) {
       gImg.src = PIECE_DATA_URIS[ds.piece.color + ds.piece.type];
       ghost.appendChild(gImg); document.body.appendChild(ghost); ds.ghostEl = ghost;
     }
-    if (ds.active && ds.ghostEl) { ds.ghostEl.style.left = `${e.clientX}px`; ds.ghostEl.style.top = `${e.clientY}px`; }
+    if (ds.active && ds.ghostEl) {
+      ds.ghostEl.style.left = `${e.clientX}px`; ds.ghostEl.style.top = `${e.clientY}px`;
+      const hoverSq = getSquareAtPoint(e.clientX, e.clientY, board);
+      if (hoverSq !== ds.hoverSq) {
+        board.querySelectorAll(".square.drag-over").forEach(el => el.classList.remove("drag-over"));
+        if (hoverSq) {
+          const hEl = board.querySelector(`[data-sq="${hoverSq}"]`);
+          if (hEl) hEl.classList.add("drag-over");
+        }
+        ds.hoverSq = hoverSq;
+      }
+    }
   });
 
   window.addEventListener("pointerup", (e) => {
     if (e.button === 2 && state.rightStart) {
-      const endSq = getSquareAtPoint(e.clientX, e.clientY, board), color = e.shiftKey ? "red" : "green";
+      clearRightPreview();
+      const endSq = getSquareAtPoint(e.clientX, e.clientY, board), color = state.rightColor || (e.shiftKey ? "red" : "green");
       if (endSq === state.rightStart) {
         if (state.highlights.get(endSq) === color) state.highlights.delete(endSq);
         else state.highlights.set(endSq, color);
@@ -268,10 +319,11 @@ function createInteractiveBoard(boardId, arrowId, hooks) {
         if (idx >= 0) state.arrows.splice(idx, 1);
         else state.arrows.push({ from: state.rightStart, to: endSq, color });
       }
-      state.rightStart = null; render(); return;
+      state.rightStart = null; state.rightHover = null; render(); return;
     }
     if (e.button !== 0 || !state.drag) return;
     const ds = state.drag; state.drag = null;
+    board.querySelectorAll(".square.drag-over").forEach(el => el.classList.remove("drag-over"));
     if (ds.ghostEl) ds.ghostEl.remove();
     if (ds.active && ds.fromSq) {
       const toSq = getSquareAtPoint(e.clientX, e.clientY, board);
@@ -325,13 +377,9 @@ function syncMovesToggleUI() {
   const trainBtn = document.getElementById("btn-train-moves-toggle");
   if (trainBtn) {
     if (trainMode !== "classic") {
-      trainBtn.disabled = true;
-      trainBtn.textContent = "🔒 Masqués";
-      trainBtn.classList.remove("active");
+      trainBtn.disabled = true; trainBtn.textContent = "🔒 Masqués"; trainBtn.classList.remove("active");
     } else {
-      trainBtn.disabled = false;
-      trainBtn.textContent = showTrainLegalMoves ? "🎯 Coups" : "🎯 Masqués";
-      trainBtn.classList.toggle("active", showTrainLegalMoves);
+      trainBtn.disabled = false; trainBtn.textContent = showTrainLegalMoves ? "🎯 Coups" : "🎯 Masqués"; trainBtn.classList.toggle("active", showTrainLegalMoves);
     }
   }
   const matchBtn = document.getElementById("btn-match-moves-toggle");
@@ -450,8 +498,7 @@ function setTrainMode(mode) {
     themeWrap.classList.add("hidden"); survBanner.classList.remove("hidden");
     examResults = []; updateExamBanner();
   } else { themeWrap.classList.remove("hidden"); survBanner.classList.add("hidden"); }
-  syncMovesToggleUI();
-  loadNextPuzzle();
+  syncMovesToggleUI(); loadNextPuzzle();
 }
 function updateSurvivalBanner() {
   document.getElementById("survival-lives").textContent = "❤️".repeat(Math.max(0, survivalLives)) + "🖤".repeat(Math.max(0, 3 - survivalLives));
@@ -984,13 +1031,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btn-train-moves-toggle").addEventListener("click", () => {
     if (trainMode !== "classic") return;
     showTrainLegalMoves = !showTrainLegalMoves;
-    syncMovesToggleUI();
-    trainBoardCtrl.render();
+    syncMovesToggleUI(); trainBoardCtrl.render();
   });
   document.getElementById("btn-match-moves-toggle").addEventListener("click", () => {
     showMatchLegalMoves = !showMatchLegalMoves;
-    syncMovesToggleUI();
-    matchBoardCtrl.render();
+    syncMovesToggleUI(); matchBoardCtrl.render();
   });
 
   document.getElementById("mode-classic").addEventListener("click", () => setTrainMode("classic"));
