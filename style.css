@@ -182,8 +182,13 @@ body {
 .square.dark { background: var(--dark-sq); color: #f8fafc; }
 .square.last-move::before { content: ""; position: absolute; inset: 0; background: rgba(250, 204, 21, 0.35); pointer-events: none; }
 .square.solution-step::before { content: ""; position: absolute; inset: 0; background: rgba(59, 130, 246, 0.42); pointer-events: none; }
-.square.user-hl-green::before { content: ""; position: absolute; inset: 0; background: rgba(16, 185, 129, 0.48); pointer-events: none; z-index: 1; }
-.square.user-hl-red::before { content: ""; position: absolute; inset: 0; background: rgba(239, 68, 68, 0.48); pointer-events: none; z-index: 1; }
+.square.user-hl-green { box-shadow: inset 0 0 0 4px rgba(16, 185, 129, 0.92); }
+.square.user-hl-green::before { content: ""; position: absolute; inset: 0; background: rgba(16, 185, 129, 0.32); pointer-events: none; z-index: 1; }
+.square.user-hl-red { box-shadow: inset 0 0 0 4px rgba(239, 68, 68, 0.92); }
+.square.user-hl-red::before { content: ""; position: absolute; inset: 0; background: rgba(239, 68, 68, 0.32); pointer-events: none; z-index: 1; }
+.square.target-sq-green { box-shadow: inset 0 0 0 4px rgba(16, 185, 129, 0.92); }
+.square.target-sq-red { box-shadow: inset 0 0 0 4px rgba(239, 68, 68, 0.92); }
+.square.drag-over { box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.85); }
 .square.selected { box-shadow: inset 0 0 0 4px #3b82f6; }
 .square.legal-move::after { content: ""; width: 28%; height: 28%; border-radius: 50%; background: rgba(15, 23, 42, 0.28); z-index: 3; pointer-events: none; }
 .square.legal-capture::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; border: 4px solid rgba(15, 23, 42, 0.32); z-index: 3; pointer-events: none; }
@@ -290,9 +295,10 @@ select:hover { border-color: #334155; }
 .op-pill.active { border-color: var(--blue); background: rgba(59, 130, 246, 0.18); }
 .op-pill.mastered { border-color: #065f46; }
 
-.match-setup-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.match-setup-grid { display: grid; grid-template-columns: 1.05fr 0.9fr 1.05fr; gap: 8px; }
+.setup-field { min-width: 0; }
 .setup-field label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
-.setup-field select { width: 100%; }
+.setup-field select { width: 100%; padding: 8px 6px; font-size: 0.84rem; }
 
 .match-moves-box {
   flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
