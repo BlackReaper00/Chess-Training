@@ -950,8 +950,38 @@ function startNewMatch() {
   updateMatchUI(); matchBoardCtrl.render();
   if (matchGame.turn() !== matchPlayerColor) { matchAiThinking = true; updateMatchUI(); if (matchSfReady) setTimeout(triggerMatchAiSearch, 350); }
 }
-function handleMatchPlayerMove(fromSq, toSq, fromDrag) {
-  const m = matchGame.move({ from: fromSq, to: toSq, promotion: "q" }); if (!m) return;
+function askPromotionChoice(color) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById("promo-modal");
+    const grid = document.getElementById("promo-grid");
+    const opts = [
+      { type: "q", label: "Dame" },
+      { type: "r", label: "Tour" },
+      { type: "b", label: "Fou" },
+      { type: "n", label: "Cavalier" }
+    ];
+    grid.innerHTML = opts.map(o =>
+      `<button class="promo-choice" data-p="${o.type}"><img src="${PIECE_DATA_URIS[color + o.type]}" alt="${o.label}" /><span>${o.label}</span></button>`
+    ).join("");
+    modal.classList.remove("hidden");
+    grid.querySelectorAll(".promo-choice").forEach(btn => {
+      btn.addEventListener("click", () => {
+        modal.classList.add("hidden");
+        resolve(btn.dataset.p);
+      }, { once: true });
+    });
+  });
+}
+
+async function handleMatchPlayerMove(fromSq, toSq, fromDrag) {
+  const piece = matchGame.get(fromSq);
+  const isPromo = piece && piece.type === "p" && ((piece.color === "w" && toSq[1] === "8") || (piece.color === "b" && toSq[1] === "1"));
+  let promo = "q";
+  if (isPromo) {
+    const legalPromo = matchGame.moves({ square: fromSq, verbose: true }).some(mv => mv.to === toSq && mv.promotion);
+    if (legalPromo) promo = await askPromotionChoice(piece.color);
+  }
+  const m = matchGame.move({ from: fromSq, to: toSq, promotion: promo }); if (!m) return;
   matchHistorySans.push(toFrenchSan(m.san)); playSound(m.captured ? "capture" : "move"); matchBoardCtrl.state.lastMove = { from: fromSq, to: toSq };
   if (fromDrag) matchBoardCtrl.render(); else matchBoardCtrl.render(fromSq, toSq);
   if (checkMatchGameOver()) return;
@@ -1023,6 +1053,21 @@ async function analyzeMatchWithGemini() {
 // === INIT GLOBALE, SHEETS & STATS ===
 document.addEventListener("DOMContentLoaded", async () => {
   setupTabs(); initStockfish();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+
+  const BOARD_THEMES = ["", "theme-slate", "theme-walnut"];
+  let boardThemeIdx = Math.max(0, BOARD_THEMES.indexOf(localStorage.getItem("chess_board_theme") || ""));
+  if (BOARD_THEMES[boardThemeIdx]) document.body.classList.add(BOARD_THEMES[boardThemeIdx]);
+  const themeBtn = document.getElementById("btn-board-theme");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      if (BOARD_THEMES[boardThemeIdx]) document.body.classList.remove(BOARD_THEMES[boardThemeIdx]);
+      boardThemeIdx = (boardThemeIdx + 1) % BOARD_THEMES.length;
+      if (BOARD_THEMES[boardThemeIdx]) document.body.classList.add(BOARD_THEMES[boardThemeIdx]);
+      localStorage.setItem("chess_board_theme", BOARD_THEMES[boardThemeIdx]);
+    });
+  }
+
   document.getElementById("btn-sound").addEventListener("click", () => {
     soundEnabled = !soundEnabled; const btn = document.getElementById("btn-sound");
     btn.textContent = soundEnabled ? "🔊" : "🔇"; btn.classList.toggle("muted", !soundEnabled); if (soundEnabled) playSound("move");

@@ -3,9 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chess Training</title>
+  <meta name="theme-color" content="#070b14" />
+  <title>Chess Training — Studio</title>
   <link rel="icon" type="image/png" href="icon.png?v=2" />
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="apple-touch-icon" href="icon.png?v=2" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=18" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 </head>
@@ -25,6 +31,7 @@
     </nav>
     <div class="status-group">
       <div id="elo-pill-header" class="elo-header-pill" title="Ton Elo tactique dynamique">🏆 600</div>
+      <button id="btn-board-theme" class="sound-pill" title="Changer le thème de l'échiquier">🎨</button>
       <button id="btn-sound" class="sound-pill" title="Activer / couper les bruitages">🔊</button>
     </div>
   </header>
@@ -291,6 +298,14 @@
     </section>
   </main>
 
-  <script src="app.js?v=16"></script>
+  <!-- MODALE PROMOTION (MATCH IA) -->
+  <div id="promo-modal" class="promo-backdrop hidden">
+    <div class="promo-card">
+      <h3>Choisis la pièce de promotion</h3>
+      <div id="promo-grid" class="promo-grid"></div>
+    </div>
+  </div>
+
+  <script src="app.js?v=18"></script>
 </body>
 </html>
